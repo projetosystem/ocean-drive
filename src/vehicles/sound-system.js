@@ -15,15 +15,17 @@
 // is stretched to the box's W x H x D; nothing in the repo depends on those files.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJECTS, OBJECT_DIR, OBJECT_CATS } from './sound-objects.js';
 
 const STORE = 'od.sound.';   // + profile: 'hero', or '<body>:<model>' for the other cars
 const TYPES = {
   sub:     { label: 'Subwoofer', size: [0.55, 0.5, 0.45], cols: 1, rows: 1, glb: null },
-  trio:    { label: 'Trio',      size: [0.77, 0.38, 0.33], cols: 3, rows: 1, glb: 'models/sound/trio.glb' },
-  paredao: { label: 'Paredão',   size: [1.11, 1.8, 0.55],  cols: 2, rows: 4, glb: 'models/sound/paredao.glb' },
-  corneta: { label: 'Corneta',   size: [0.35, 0.35, 0.5],  cols: 1, rows: 1, glb: 'models/sound/corneta.glb', horn: true },
+  trio:    { label: 'Trio',      size: [0.77, 0.38, 0.33], cols: 3, rows: 1, glb: 'models/objetos/trio-pioneer-311.glb' },
+  paredao: { label: 'Paredão',   size: [1.11, 1.8, 0.55],  cols: 2, rows: 4, glb: 'models/objetos/paredao-kaos.glb' },
+  corneta: { label: 'Corneta',   size: [0.35, 0.35, 0.5],  cols: 1, rows: 1, glb: null, horn: true },
 };
-const ORDER = Object.keys(TYPES);
+// every object of the MTA pack is a box type too: 'o:<id>' (a plain cabinet until its model loads)
+for (const [id, label, cat, size] of OBJECTS) TYPES['o:' + id] = { label, size, cols: 1, rows: 0, glb: OBJECT_DIR + id + '.glb', cat, thumb: OBJECT_DIR + 'thumbs/' + id + '.webp' };
 const LIM = { w: [0.15, 2.2], h: [0.15, 2.4], d: [0.15, 1.2] };
 // trunk of the convertible, body space (+z nose, +x left, y up from the ground)
 const BOOT = { x: 0, y: 0.62, z: -1.75 };
@@ -88,7 +90,16 @@ export function createSoundSystem({ root, audio, vehicles, shot = false }) {
   function loadGlb(type) {
     const url = TYPES[type].glb;
     if (!url || shot) return Promise.resolve(null);
-    return (glbs[type] ??= new GLTFLoader().loadAsync(url).catch(() => null));
+    // (a host that cannot serve .glb files has a base64 copy next to it: <url>.json = { b64 })
+    const ld = new GLTFLoader();
+    return (glbs[type] ??= ld.loadAsync(url).catch(async () => {
+      try {
+        const j = await (await fetch(url + '.json')).json();
+        const bin = atob(j.b64), u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        return await ld.parseAsync(u.buffer, '');
+      } catch { return null; }
+    }));
   }
 
   function rebuild(it) {
@@ -192,7 +203,7 @@ export function createSoundSystem({ root, audio, vehicles, shot = false }) {
 <tr><td>Turn · tilt</td><td>${deg(it.ry)} · ${deg(it.rx)}</td></tr></table>`
       : '<div class="nm">No boxes</div>')
       + `<div class="bar"><i style="width:${(audio.radio.bass ?? 0) * 100}%"></i></div>
-<div class="k"><b>Enter</b> add · <b>Tab</b> next · <b>T</b> type · <b>Del</b> remove<br><b>←↑↓→</b> move · <b>PgUp/Dn</b> height<br><b>U/O</b> W · <b>I/K</b> H · <b>J/L</b> D · <b>, .</b> turn · <b>[ ]</b> tilt<br><b>Shift</b> fine · <b>C</b> camera · <b>B</b> done</div>`;
+<div class="k"><b>Enter</b> add (gallery) · <b>Tab</b> next · <b>T</b> swap · <b>Del</b> remove<br><b>←↑↓→</b> move · <b>PgUp/Dn</b> height<br><b>U/O</b> W · <b>I/K</b> H · <b>J/L</b> D · <b>, .</b> turn · <b>[ ]</b> tilt<br><b>Shift</b> fine · <b>C</b> camera · <b>B</b> done</div>`;
   }
 
   const inHero = () => !!vehicles.currentEntry;   // (any vehicle: cars, the bike, the quad)
@@ -246,6 +257,90 @@ export function createSoundSystem({ root, audio, vehicles, shot = false }) {
     render();
   }
 
+  // ---- selection gallery: every box / object with its picture, before choosing ----
+  const pick = { open: false, mode: 'add', cat: 'Todos', idx: 0, list: [] };
+  let pickEl = null;
+  // (the plain subwoofer first, then every object of the pack; trio / paredão / corneta of old saves still load)
+  function pickList() {
+    const all = ['sub', ...Object.keys(TYPES).filter((k) => k.startsWith('o:'))].map((k) => ({ k, T: TYPES[k] }));
+    return all.filter(({ k, T }) => pick.cat === 'Todos' || (k === 'sub' ? pick.cat === 'Caixas' : T.cat === pick.cat));
+  }
+  function pickUi() {
+    if (pickEl || typeof document === 'undefined') return;
+    const st = document.createElement('style');
+    st.textContent = `
+#sndpick { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(8, 6, 5, 0.6); backdrop-filter: blur(4px); }
+#sndpick.on { display: flex; }
+#sndpick .box { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 14px 16px 12px; color: #fff4e6;
+  background: rgba(24, 16, 12, 0.94); border: 1px solid rgba(246,214,154,.55); border-radius: 10px; font: 12px/1.4 system-ui, 'Segoe UI', sans-serif; }
+#sndpick h4 { margin: 0 0 8px; font: 600 11px/1 inherit; letter-spacing: .3em; text-transform: uppercase; color: rgba(246,214,154,.95); }
+#sndpick .cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+#sndpick .cats button { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,236,205,.3); background: transparent; color: #fff4e6; font: inherit; cursor: pointer; }
+#sndpick .cats button.on { background: rgba(246,214,154,.9); color: #1a120c; }
+#sndpick .grid { overflow: auto; min-height: 0; align-content: start; grid-auto-rows: max-content; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 2px; }
+#sndpick .card { flex: none; cursor: pointer; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,.05); overflow: hidden; }
+#sndpick .card.sel, #sndpick .card:hover { border-color: rgba(246,214,154,.95); }
+#sndpick .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #1b1b1f; }
+#sndpick .card .ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4 / 3; background: #1b1b1f; color: rgba(255,244,230,.5); font-size: 11px; }
+#sndpick .card .t { padding: 5px 8px 6px; } #sndpick .card .t b { display: block; font-weight: 600; } #sndpick .card .t span { color: rgba(255,244,230,.6); font-size: 10.5px; }
+#sndpick .k { margin-top: 8px; color: rgba(255,244,230,.6); font-size: 10.5px; }`;
+    document.head.appendChild(st);
+    pickEl = document.createElement('div');
+    pickEl.id = 'sndpick';
+    // (keys typed here never reach the game; the mouse works as well as the arrows)
+    pickEl.addEventListener('click', (e) => { if (e.target === pickEl) closePick(); });
+    document.body.appendChild(pickEl);
+  }
+  function renderPick() {
+    if (!pickEl) return;
+    pickEl.classList.toggle('on', pick.open);
+    if (!pick.open) return;
+    const list = pick.list = pickList();
+    pick.idx = Math.min(pick.idx, Math.max(0, list.length - 1));
+    const cm = (v) => Math.round(v * 100);
+    pickEl.innerHTML = `<div class="box"><h4>${pick.mode === 'add' ? 'Adicionar ao carro' : 'Trocar a caixa selecionada'}</h4>
+<div class="cats">${OBJECT_CATS.map((c) => `<button type="button" data-cat="${c}" class="${c === pick.cat ? 'on' : ''}">${c}</button>`).join('')}</div>
+<div class="grid">${list.map(({ k, T }, i) => `<div class="card${i === pick.idx ? ' sel' : ''}" data-i="${i}">${T.thumb ? `<img src="${T.thumb}" alt="" loading="lazy">` : '<div class="ph">sem imagem (modelo simples)</div>'}<div class="t"><b>${T.label}</b><span>${cm(T.size[0])} × ${cm(T.size[1])} × ${cm(T.size[2])} cm</span></div></div>`).join('')}</div>
+<div class="k">Clique numa imagem ou use <b>←↑↓→</b> + <b>Enter</b> · <b>Tab</b> troca a categoria · <b>Esc</b> fecha</div></div>`;
+    for (const b of pickEl.querySelectorAll('[data-cat]')) b.addEventListener('click', () => { pick.cat = b.dataset.cat; pick.idx = 0; renderPick(); });
+    for (const c of pickEl.querySelectorAll('.card')) c.addEventListener('click', () => { pick.idx = +c.dataset.i; choose(); });
+    pickEl.querySelector('.card.sel')?.scrollIntoView({ block: 'nearest' });
+  }
+  function openPick(mode) {
+    pickUi();
+    pick.open = true; pick.mode = mode; pick.idx = 0; pick.cat = 'Todos';
+    try { document.exitPointerLock?.(); } catch { /* none */ }
+    renderPick();
+  }
+  function closePick() { pick.open = false; renderPick(); }
+  function choose() {
+    const e = pick.list[pick.idx];
+    if (!e) return;
+    const it = items[sel];
+    if (pick.mode === 'replace' && it) {
+      const T = e.T;
+      Object.assign(it, { type: e.k, w: T.size[0], h: T.size[1], d: T.size[2] });
+      rebuild(it);
+    } else {
+      items.push(make(e.k, it ? { x: it.x + 0.1, y: it.y, z: it.z, ry: it.ry } : {}));
+      sel = items.length - 1;
+    }
+    save(); closePick(); refreshEdges(); render();
+  }
+  function pickKey(ev) {
+    const cols = Math.max(1, Math.floor((pickEl?.querySelector('.grid')?.clientWidth ?? 600) / 160));
+    let used = true;
+    if (ev.code === 'Escape' || ev.code === 'KeyB') closePick();
+    else if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { if (!ev.repeat) choose(); }
+    else if (ev.code === 'ArrowLeft') pick.idx = Math.max(0, pick.idx - 1);
+    else if (ev.code === 'ArrowRight') pick.idx = Math.min(pick.list.length - 1, pick.idx + 1);
+    else if (ev.code === 'ArrowUp') pick.idx = Math.max(0, pick.idx - cols);
+    else if (ev.code === 'ArrowDown') pick.idx = Math.min(pick.list.length - 1, pick.idx + cols);
+    else if (ev.code === 'Tab') { const i = OBJECT_CATS.indexOf(pick.cat); pick.cat = OBJECT_CATS[(i + (ev.shiftKey ? OBJECT_CATS.length - 1 : 1)) % OBJECT_CATS.length]; pick.idx = 0; }
+    else used = !/^F\d+$/.test(ev.code);   // (the gallery swallows the game's keys)
+    if (used) { ev.preventDefault(); ev.stopImmediatePropagation(); if (pick.open) renderPick(); }
+  }
+
   const MOVES = {
     ArrowLeft: ['x', 1], ArrowRight: ['x', -1], ArrowUp: ['z', 1], ArrowDown: ['z', -1],   // as seen from behind
     PageUp: ['y', 1], PageDown: ['y', -1],
@@ -256,27 +351,20 @@ export function createSoundSystem({ root, audio, vehicles, shot = false }) {
     if (shot) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target?.tagName ?? '') || ev.target?.isContentEditable;
     if (typing || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (pick.open) { pickKey(ev); return; }
     if (ev.code === 'KeyB') { if (!ev.repeat) setEditing(!editing && inHero()); ev.stopImmediatePropagation(); return; }
     if (!editing) return;
     if (!inHero()) { setEditing(false); return; }
     const it = items[sel];
     let used = true;
     if (ev.code === 'Tab') { if (items.length) { sel = (sel + (ev.shiftKey ? items.length - 1 : 1)) % items.length; } }
-    else if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+    else if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'KeyG') {
       if (ev.repeat) return;
-      const type = ORDER[(ORDER.indexOf(it?.type ?? 'corneta') + 1) % ORDER.length];
-      items.push(make(type, it ? { x: it.x + 0.1, y: it.y, z: it.z, ry: it.ry } : {}));
-      sel = items.length - 1;
-      save();
+      openPick('add');
     } else if (ev.code === 'Delete') {
       if (it && !ev.repeat) { holder.remove(it.node); items.splice(sel, 1); sel = Math.max(0, sel - 1); save(); }
     } else if (ev.code === 'KeyT') {
-      if (it && !ev.repeat) {
-        const type = ORDER[(ORDER.indexOf(it.type) + 1) % ORDER.length];
-        const T = TYPES[type];
-        Object.assign(it, { type, w: T.size[0], h: T.size[1], d: T.size[2] });
-        rebuild(it); save();
-      }
+      if (it && !ev.repeat) openPick('replace');
     } else if (MOVES[ev.code] && it) {
       const [k, s] = MOVES[ev.code];
       const f = ev.shiftKey ? 0.2 : 1;

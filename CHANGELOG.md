@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-28: every [objetos] model in the [B] editor
+
+- All 28 objects of projetosystem/mta `[objetos]` (speaker boxes, paredões, trios, horns, motors, tarps...) are available in the sound-system editor (public/models/objetos + a thumbnail each). Enter / G opens a selection gallery with each model's picture, name and size and a category filter (click, or arrows + Enter, Tab for the category); T swaps the selected box through the same gallery. Models load from .glb, or from a .glb.json copy where a host cannot serve .glb. The HUD hint says R music instead of Q radio.
+
 ## 2026-11-28: equalizer in the music panel
 
 - [R] has an Equalizador section: 6 bands (60 Hz - 10 kHz, ±12 dB), presets (Flat, Graves, Paredão, Vocal, Agudos, Rock) and a live spectrum.
