@@ -33,11 +33,13 @@ function loadYT() {
   return ytReady;
 }
 
+export const EQ_BANDS = [[60, 'lowshelf'], [170, 'peaking'], [400, 'peaking'], [1000, 'peaking'], [3500, 'peaking'], [10000, 'highshelf']];
+
 // hooks (all optional): { out(): {ctx, out: GainNode}|null, anchor(): () => {x,y,z}|null, listener(): {x,y,z}|null }
 // With them the music is 3D: it comes out of the car's speakers (a PannerNode where the browser lets the
 // page process the audio; otherwise, and for YouTube, only the volume follows the distance).
 export function createLinkPlayer(hooks = {}) {
-  let el = null, muted = false, vIn = 0.8, vOut = 1.8, kind = null, pan = null, vg = null, src = null, where = null, raf = 0;
+  let eqNodes = [], an = null, eqGains = [0, 0, 0, 0, 0, 0], el = null, muted = false, vIn = 0.8, vOut = 1.8, kind = null, pan = null, vg = null, src = null, where = null, raf = 0;
   const REF = 16, NEAR = 3.5;   // (inside the car / next to the speakers: closer than NEAR)
   const fall = (d) => Math.min(1, REF / Math.max(d, REF)) ** 0.6;
   let inside = false;
@@ -71,15 +73,21 @@ export function createLinkPlayer(hooks = {}) {
   }
   function route() {
     // plays the <audio> through a PannerNode placed at the speakers
-    pan = null; src = null; vg = null; lp = null; lg = -1;
+    pan = null; src = null; vg = null; lp = null; lg = -1; eqNodes = []; an = null;
     const h = hooks.out?.();
     if (!h || !el) return;
     try {
       src = h.ctx.createMediaElementSource(el);
       pan = new PannerNode(h.ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: REF, rolloffFactor: 0.5, maxDistance: 400 });
       vg = new GainNode(h.ctx, { gain: 0 });
-      src.connect(pan); pan.connect(vg); vg.connect(h.out);
-    } catch { pan = null; src = null; vg = null; }
+      src.connect(pan); pan.connect(vg);
+      // equalizer: low shelf, four peaking bands, high shelf, then a spectrum analyser
+      eqNodes = EQ_BANDS.map(([f, type], i) => new BiquadFilterNode(h.ctx, { type, frequency: f, Q: 1, gain: eqGains[i] }));
+      an = new AnalyserNode(h.ctx, { fftSize: 256, smoothingTimeConstant: 0.8 });
+      let prev = vg;
+      for (const n of eqNodes) { prev.connect(n); prev = n; }
+      prev.connect(an); an.connect(h.out);
+    } catch { pan = null; src = null; vg = null; eqNodes = []; an = null; }
   }
   function startTick() { where = hooks.anchor?.() ?? null; if (!raf) raf = requestAnimationFrame(tick); }
   const apply = () => {
@@ -89,8 +97,8 @@ export function createLinkPlayer(hooks = {}) {
   };
   function stop() {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    try { src?.disconnect(); pan?.disconnect(); vg?.disconnect(); } catch { /* already gone */ }
-    src = pan = vg = null;
+    try { src?.disconnect(); pan?.disconnect(); vg?.disconnect(); eqNodes.forEach((n) => n.disconnect()); an?.disconnect(); } catch { /* already gone */ }
+    src = pan = vg = null; eqNodes = []; an = null;
     if (el) { el.pause(); el.removeAttribute('src'); el.load(); el = null; }
     try { yt?.stopVideo?.(); } catch { /* player gone */ }
     kind = null;
@@ -101,6 +109,11 @@ export function createLinkPlayer(hooks = {}) {
     // volume inside the car / next to the speakers, and outside it (0..2; the browser caps a plain
     // <audio> at 1, so above that only the 3D path gets louder)
     setVolumes(inside, outside) { vIn = Math.max(0, Math.min(3, inside)); vOut = Math.max(0, Math.min(3, outside)); },
+    // equalizer (only where the music goes through WebAudio): gains in dB for EQ_BANDS
+    setEq(g) { eqGains = EQ_BANDS.map((_, i) => Math.max(-12, Math.min(12, +g?.[i] || 0))); eqNodes.forEach((n, i) => { n.gain.value = eqGains[i]; }); },
+    get eqActive() { return eqNodes.length > 0; },
+    spectrum(out) { if (!an) return false; an.getByteFrequencyData(out); return true; },
+    get bins() { return an?.frequencyBinCount ?? 0; },
     get inside() { return inside; },
     get source() { return kind; },
     stop,
@@ -144,7 +157,7 @@ export function createLinkPlayer(hooks = {}) {
       route(); apply();
       try { await el.play(); kind = 'audio'; startTick(); return { ok: true, kind }; } catch {
         // (a host without CORS headers can still be played without the flag)
-        try { try { src?.disconnect(); pan?.disconnect(); vg?.disconnect(); } catch { /* */ } src = pan = vg = null; el = new Audio(u); el.loop = true; apply(); await el.play(); kind = 'audio'; startTick(); return { ok: true, kind }; } catch {
+        try { try { src?.disconnect(); pan?.disconnect(); vg?.disconnect(); eqNodes.forEach((n) => n.disconnect()); an?.disconnect(); } catch { /* */ } src = pan = vg = null; eqNodes = []; an = null; el = new Audio(u); el.loop = true; apply(); await el.play(); kind = 'audio'; startTick(); return { ok: true, kind }; } catch {
           el = null;
           return { ok: false, error: 'Não consegui tocar esse link. Links do Discord expiram/exigem assinatura e algumas páginas (como o teste hospedado) bloqueiam áudio de outros sites. Use \"Arquivo\" para tocar um .mp3 do seu aparelho.' };
         }

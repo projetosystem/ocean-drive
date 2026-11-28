@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-28: equalizer in the music panel
+
+- [R] has an Equalizador section: 6 bands (60 Hz - 10 kHz, ±12 dB), presets (Flat, Graves, Paredão, Vocal, Agudos, Rock) and a live spectrum.
+
 ## 2026-11-28: music stutter
 
 - Fewer audio-thread automation events (listener pose ~30/s, music panner ~15/s, only on change), equal-power panner instead of HRTF for the link music, AudioContext latencyHint 'balanced'.
