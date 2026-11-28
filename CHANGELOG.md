@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-28: music stutter
+
+- Fewer audio-thread automation events (listener pose ~30/s, music panner ~15/s, only on change), equal-power panner instead of HRTF for the link music, AudioContext latencyHint 'balanced'.
+
 ## 2026-11-28: speakers stay on the car
 
 - The [B] boxes stay on a car when the player gets out (a copy is left on that car); the link music is fixed to the car's body, so it stays there as you walk away. Outside volume is louder and falls off more slowly (up to 300%).

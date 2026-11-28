@@ -41,17 +41,26 @@ export function createLinkPlayer(hooks = {}) {
   const REF = 16, NEAR = 3.5;   // (inside the car / next to the speakers: closer than NEAR)
   const fall = (d) => Math.min(1, REF / Math.max(d, REF)) ** 0.6;
   let inside = false;
-  function tick() {
+  let last = 0, lp = null, lg = -1;
+  function tick(now = 0) {
     raf = 0;
     if (!kind) return;
+    // (the audio params are updated ~15 times a second, not every frame: a long queue of
+    // automation events on the audio thread is what makes the music stutter)
+    if (now - last < 66) { raf = requestAnimationFrame(tick); return; }
+    last = now;
     const p = where?.();
     const l = hooks.listener?.();
     inside = !p || !l ? true : Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z) < NEAR;
     const base = muted ? 0 : inside ? vIn : vOut;
     if (p) {
-      if (pan) { const t = pan.context.currentTime; pan.positionX.setTargetAtTime(p.x, t, 0.05); pan.positionY.setTargetAtTime(p.y, t, 0.05); pan.positionZ.setTargetAtTime(p.z, t, 0.05); }
+      if (pan && (!lp || Math.abs(p.x - lp.x) + Math.abs(p.y - lp.y) + Math.abs(p.z - lp.z) > 0.05)) {
+        const t = pan.context.currentTime;
+        pan.positionX.setTargetAtTime(p.x, t, 0.08); pan.positionY.setTargetAtTime(p.y, t, 0.08); pan.positionZ.setTargetAtTime(p.z, t, 0.08);
+        lp = { x: p.x, y: p.y, z: p.z };
+      }
     }
-    if (vg) vg.gain.setTargetAtTime(base, vg.context.currentTime, 0.1);
+    if (vg) { if (Math.abs(base - lg) > 0.01) { vg.gain.setTargetAtTime(base, vg.context.currentTime, 0.15); lg = base; } }
     else {
       const d = p && l ? Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z) : 0;
       const g = Math.min(1, base * (inside ? 1 : fall(d)));
@@ -62,12 +71,12 @@ export function createLinkPlayer(hooks = {}) {
   }
   function route() {
     // plays the <audio> through a PannerNode placed at the speakers
-    pan = null; src = null; vg = null;
+    pan = null; src = null; vg = null; lp = null; lg = -1;
     const h = hooks.out?.();
     if (!h || !el) return;
     try {
       src = h.ctx.createMediaElementSource(el);
-      pan = new PannerNode(h.ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: REF, rolloffFactor: 0.5, maxDistance: 400 });
+      pan = new PannerNode(h.ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: REF, rolloffFactor: 0.5, maxDistance: 400 });
       vg = new GainNode(h.ctx, { gain: 0 });
       src.connect(pan); pan.connect(vg); vg.connect(h.out);
     } catch { pan = null; src = null; vg = null; }
@@ -128,6 +137,7 @@ export function createLinkPlayer(hooks = {}) {
       }
       if (!/^https?:\/\//i.test(u)) return { ok: false, error: 'O link precisa começar com http:// ou https://' };
       el = new Audio();
+      el.preload = 'auto';
       el.crossOrigin = 'anonymous';
       el.loop = true;
       el.src = u;

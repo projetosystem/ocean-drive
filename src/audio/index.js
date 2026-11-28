@@ -94,7 +94,7 @@ export function createAudio({ volume = 0.8, autoSteps = true, voices = 'full', o
   // (an offline context reads 'suspended' between the recorder's steps: it is live throughout)
   const live = () => !!ctx && (offline != null || ctx.state === 'running');
   let muted = false, vol = volume, auto = autoSteps;
-  let nextWave = 0, nextGull = 0, spatialAcc = 0, trafficCars = [];
+  let nextWave = 0, nextGull = 0, spatialAcc = 0, listenAcc = 0, trafficCars = [];
   const L = { x: 0, y: EYE, z: 0, fx: 0, fy: 0, fz: -1, ux: 0, uy: 1, uz: 0 };
   const waveCbs = new Set();
   const walk = { x: null, z: null, acc: 0, still: 0 };
@@ -136,7 +136,7 @@ export function createAudio({ volume = 0.8, autoSteps = true, voices = 'full', o
         if (!AC && !offline) return false;
         ctx = offline
           ? new OfflineAudioContext({ numberOfChannels: 2, length: Math.ceil(offline.seconds * offline.sampleRate), sampleRate: offline.sampleRate })
-          : new AC({ latencyHint: 'interactive' });
+          : new AC({ latencyHint: 'balanced' });
         env = createEngine(ctx);
         Object.assign(env.listener, L);
         applyListener(ctx, L, true);
@@ -159,7 +159,9 @@ export function createAudio({ volume = 0.8, autoSteps = true, voices = 'full', o
       if (auto) autoStep(dt);
       if (!live()) return;
       Object.assign(env.listener, { x: L.x, y: L.y, z: L.z });
-      applyListener(ctx, L, false);
+      // (nine automation events per frame piled up on the audio thread; ~30 a second is enough)
+      listenAcc += dt;
+      if (listenAcc >= 0.03) { listenAcc = 0; applyListener(ctx, L, false); }
       parts.traffic.update(trafficCars, L);
       spatialAcc += dt;
       if (spatialAcc >= 0.05) {
