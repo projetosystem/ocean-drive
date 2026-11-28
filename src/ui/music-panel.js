@@ -2,7 +2,7 @@
 // Now: music from a link (.mp3 or YouTube) or from a file on the device, played in 3D from the
 // car's speakers, with one volume for inside the car (next to the speakers) and one for outside.
 // More sources (playlists, stations, the bar's music) are meant to be added here as sections.
-import { createLinkPlayer, EQ_BANDS } from '../audio/link-player.js';
+import { createLinkPlayer, EQ_BANDS, EQ_RANGE } from '../audio/link-player.js';
 
 const KEY = 'od.music';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
@@ -10,8 +10,9 @@ const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catc
 
 export function createMusicPanel({ hooks = {}, shot = false }) {
   if (shot) return null;
-  const PRESETS = { Flat: [0, 0, 0, 0, 0, 0], 'Graves (grave forte)': [10, 7, 1, 0, 1, 2], 'Paredão': [12, 9, -2, -3, 0, 3], Vocal: [-3, -1, 2, 4, 3, 0], Agudos: [-2, -1, 0, 1, 5, 8], Rock: [5, 3, -2, 1, 4, 5] };
-  const st = { link: '', vIn: 0.8, vOut: 1.8, eq: [0, 0, 0, 0, 0, 0], ...load() };
+  const PRESETS = { Flat: [0, 0, 0, 0, 0, 0, 0], 'Graves': [14, 12, 8, 0, 0, 1, 2], 'Graves máximo': [18, 18, 14, 3, -2, 0, 2], 'Paredão': [18, 16, 10, -4, -4, 0, 3], Vocal: [-4, -2, 0, 2, 4, 3, 0], Agudos: [-2, -1, 0, 0, 1, 5, 8], Rock: [8, 6, 3, -2, 1, 4, 5] };
+  const st = { link: '', vIn: 0.8, vOut: 1.8, eq: EQ_BANDS.map(() => 0), ...load() };
+  if (!Array.isArray(st.eq) || st.eq.length !== EQ_BANDS.length) st.eq = EQ_BANDS.map(() => 0);   // (an older save had six bands)
   const linker = createLinkPlayer(hooks);
   linker.setVolumes(st.vIn, st.vOut);
   linker.setEq(st.eq);
@@ -53,7 +54,7 @@ export function createMusicPanel({ hooks = {}, shot = false }) {
     <h4>Equalizador <button id="museqb" type="button" style="margin-left:8px">Abrir</button></h4>
     <div class="eq" id="museq">
       <canvas id="musspec" width="340" height="56"></canvas>
-      <div class="bands">${EQ_BANDS.map(([f], i) => `<div class="band"><span id="museqv${i}">0</span><input type="range" min="-12" max="12" step="1" data-eq="${i}"><span>${f >= 1000 ? f / 1000 + 'k' : f}</span></div>`).join('')}</div>
+      <div class="bands">${EQ_BANDS.map(([f], i) => `<div class="band"><span id="museqv${i}">0</span><input type="range" min="-${EQ_RANGE}" max="${EQ_RANGE}" step="1" data-eq="${i}"><span>${f >= 1000 ? f / 1000 + 'k' : f}</span></div>`).join('')}</div>
       <div class="row"><select id="muspre">${Object.keys(PRESETS).map((k) => `<option>${k}</option>`).join('')}</select></div>
       <div class="hint" id="museqn" style="margin-top:2px"></div>
     </div>
@@ -78,7 +79,7 @@ export function createMusicPanel({ hooks = {}, shot = false }) {
   $('museqb').addEventListener('click', () => { const on = !$('museq').classList.contains('on'); $('museq').classList.toggle('on', on); $('museqb').textContent = on ? 'Fechar' : 'Abrir'; });
   eqUi();
   // spectrum while the panel is open
-  const cv = $('musspec'), cx = cv.getContext('2d'), buf = new Uint8Array(128);
+  const cv = $('musspec'), cx = cv.getContext('2d'), buf = new Uint8Array(1024);
   const draw = () => {
     requestAnimationFrame(draw);
     if (el.classList.contains('hidden') || !$('museq').classList.contains('on')) return;
@@ -86,7 +87,9 @@ export function createMusicPanel({ hooks = {}, shot = false }) {
     if (!linker.spectrum(buf)) return;
     const n = 48, w = cv.width / n;
     for (let i = 0; i < n; i++) {
-      const v = buf[Math.floor(Math.pow(i / n, 1.6) * 110)] / 255;
+      // log scale 30 Hz .. 16 kHz over ~23 Hz bins: the bass gets its own bars
+      const bin = Math.round(30 * Math.pow(16000 / 30, i / n) / 23);
+      const v = Math.min(1, buf[Math.min(1023, bin)] / 255 * (1 + i / n * 0.6));
       cx.fillStyle = `hsl(${38 - v * 30}, 90%, ${45 + v * 20}%)`;
       cx.fillRect(i * w + 1, cv.height * (1 - v), w - 2, cv.height * v);
     }

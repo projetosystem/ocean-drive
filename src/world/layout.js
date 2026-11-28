@@ -142,10 +142,24 @@ function smooth(a, b, v) {
   return t * t * (3 - 2 * t);
 }
 
+// Speed bumps (lombadas) across Ocean Drive's two lanes, mid-block between the cross streets (clear
+// of the crosswalks). The F1 panel can take them away: setBumps(false) flattens them in the ground
+// height too (world/bumps.js draws them).
+export const BUMPS = { zs: [-355, -245, -135, -45, 45, 135, 245, 355], len: 1.5, h: 0.1, on: true };
+export function setBumps(on) { BUMPS.on = !!on; }
+export function bumpHeight(x, z) {
+  if (!BUMPS.on || x < LANES.x0 - 0.01 || x > LANES.x1 + 0.01) return 0;
+  for (const bz of BUMPS.zs) {
+    const d = Math.abs(z - bz);
+    if (d < BUMPS.len) return BUMPS.h * (0.5 + 0.5 * Math.cos((Math.PI * d) / BUMPS.len));
+  }
+  return 0;
+}
+
 // Walkable ground height used by the camera (beach.js adds the tower deck and stairs).
 export function groundHeight(x, z) {
   if (x < SIDEWALK_W.x1) return crossGround(x, z) ?? CURB_HEIGHT;
-  if (x < LANES.x1) return roadHeight(x);
+  if (x < LANES.x1) return roadHeight(x) + bumpHeight(x, z);
   if (x < SAND.x0) return CURB_HEIGHT;
   return sandHeight(x) + sandDetail(x, z);   // (under the sea: the seabed you wade on)
 }

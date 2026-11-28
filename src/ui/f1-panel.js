@@ -15,7 +15,7 @@ const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h =
 
 export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
   if (shot) return null;
-  const st = { fps: false, player: '', npc: '', noCars: false, noNpcs: false, low: false, ...load() };
+  const st = { fps: false, player: '', npc: '', noCars: false, noNpcs: false, noBumps: false, low: false, ...load() };
   st.mute = { ...(st.mute ?? {}) };
   let skins = [];
   const css = document.createElement('style');
@@ -48,6 +48,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
     <div class="row"><button id="f1despawn" type="button" style="flex:1">Despawnar o carro spawnado (mais perto)</button></div>
     <div class="row"><input type="checkbox" id="f1nocars"><label for="f1nocars" style="margin:0">Tirar os carros do mapa</label></div>
     <div class="row"><input type="checkbox" id="f1nonpc"><label for="f1nonpc" style="margin:0">Tirar os NPCs do mapa</label></div>
+    <div class="row"><input type="checkbox" id="f1nobump"><label for="f1nobump" style="margin:0">Tirar as lombadas do mapa</label></div>
     <div class="row"><input type="checkbox" id="f1low"><label for="f1low" style="margin:0">Gráficos baixos (PC fraco)</label></div>
     <label>Sons (marque para tirar)</label>
     <div class="snd">${SOUNDS.map(([k, t]) => `<label class="chk"><input type="checkbox" data-mute="${k}"> ${t}</label>`).join('')}</div>
@@ -65,7 +66,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
     $('f1player').value = st.player;
     $('f1npc').value = st.npc;
     $('f1fps').checked = st.fps;
-    $('f1nocars').checked = st.noCars; $('f1nonpc').checked = st.noNpcs; $('f1low').checked = st.low;
+    $('f1nocars').checked = st.noCars; $('f1nonpc').checked = st.noNpcs; $('f1nobump').checked = st.noBumps; $('f1low').checked = st.low;
   };
   // the cars that can be spawned: every MTA body of the fleet pool, with its body kind
   const spawnable = [];
@@ -80,9 +81,10 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
     c.addEventListener('change', () => { st.mute[c.dataset.mute] = c.checked; save(st); hooks.audio?.(c.dataset.mute, c.checked); });
   }
   applyMutes();
-  const applyToggles = () => { hooks.cars?.(st.noCars); hooks.npcs?.(st.noNpcs); hooks.low?.(st.low); applyMutes(); };
+  const applyToggles = () => { hooks.cars?.(st.noCars); hooks.npcs?.(st.noNpcs); hooks.bumps?.(st.noBumps); hooks.low?.(st.low); applyMutes(); };
   $('f1nocars').addEventListener('change', () => { st.noCars = $('f1nocars').checked; save(st); hooks.cars?.(st.noCars); });
   $('f1nonpc').addEventListener('change', () => { st.noNpcs = $('f1nonpc').checked; save(st); hooks.npcs?.(st.noNpcs); });
+  $('f1nobump').addEventListener('change', () => { st.noBumps = $('f1nobump').checked; save(st); hooks.bumps?.(st.noBumps); });
   $('f1low').addEventListener('change', () => { st.low = $('f1low').checked; save(st); hooks.low?.(st.low); });
   // the frame-rate readout: its own counter (frames over the last half second)
   const fpsEl = document.createElement('div');
@@ -136,7 +138,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
   });
   skinList().then((l) => { skins = l; fillSelects(); showFps(); sweep(); });
   // (the saved choices, once the world is up)
-  setTimeout(() => { if (st.noCars || st.noNpcs || st.low) applyToggles(); }, 2500);
+  setTimeout(() => { if (st.noCars || st.noNpcs || st.noBumps || st.low) applyToggles(); }, 2500);
   setInterval(sweep, 1500);
   return { el, state: st, sweep, apply: applySkin, applyToggles };
 }

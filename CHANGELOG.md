@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-28: more bass in the equalizer, speed bumps
+
+- Equalizer: seven bands with three under 150 Hz (32 / 60 / 110 Hz), +-18 dB, new presets (Graves, Graves máximo, Paredão), a limiter against clipping and a spectrum that resolves the bass.
+- Speed bumps (lombadas) across Ocean Drive's lanes between the cross streets (world/bumps.js; also in the ground height, so cars and the walker go over them). F1: "Tirar as lombadas do mapa".
+
 ## 2026-11-28: every [objetos] model in the [B] editor
 
 - All 28 objects of projetosystem/mta `[objetos]` (speaker boxes, paredões, trios, horns, motors, tarps...) are available in the sound-system editor (public/models/objetos + a thumbnail each). Enter / G opens a selection gallery with each model's picture, name and size and a category filter (click, or arrows + Enter, Tab for the category); T swaps the selected box through the same gallery. Models load from .glb, or from a .glb.json copy where a host cannot serve .glb. The HUD hint says R music instead of Q radio.
