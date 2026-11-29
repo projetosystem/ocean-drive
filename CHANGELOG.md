@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-28: car suspension, underbody scraping
+
+- Cars: the nose lift / dive under acceleration is low-passed and better damped (it used to flick up and down); suspension presets in F1 (Macia, Normal, Dura, Rebaixada, Alta) set spring, damping, pitch and underbody clearance.
+- The belly hangs up on a speed bump / kerb when the ground under the middle of the car rises past the clearance: body held up, the car drags, a thud and a stream of sparks.
+
 ## 2026-11-28: no parked Mazda2, taller speed bumps
 
 - The parked Mazda2 is no longer built (nor its model loaded, nor its minimap pin).

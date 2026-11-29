@@ -39,6 +39,19 @@ export const MAX_SUBSTEPS = 16;
 const RESTITUTION = { wall: 0.1, post: 0.2, car: 0.3 };
 const FRICTION = 0.3;
 
+// Car suspension presets (F1 panel): K spring (body bounce; pitch and roll follow it), z damping
+// ratio, pg nose lift / dive per m/s2 of (smoothed) acceleration, clear the underbody clearance (m).
+export const SUSPENSIONS = {
+  macia: { label: 'Macia', K: 30, z: 0.55, pg: 0.0045, clear: 0.15 },
+  normal: { label: 'Normal', K: 42, z: 0.65, pg: 0.0035, clear: 0.15 },
+  dura: { label: 'Dura', K: 70, z: 0.8, pg: 0.002, clear: 0.15 },
+  rebaixada: { label: 'Rebaixada (raspa mais)', K: 80, z: 0.8, pg: 0.002, clear: 0.07 },
+  alta: { label: 'Alta (jipe)', K: 36, z: 0.6, pg: 0.004, clear: 0.28 },
+};
+let susp = SUSPENSIONS.normal;
+export function setSuspension(name) { susp = SUSPENSIONS[name] ?? SUSPENSIONS.normal; }
+
+
 // m/s: below this S selects reverse (and W drive) instead of braking
 export const REV_SHIFT = 0.5;
 
@@ -310,7 +323,7 @@ export function stepVehicle(v, input, dt, world) {
   dt = Math.min(dt, 0.05);
   if (!(dt > 0)) return v;
   const S = v.spec;
-  v.bump = 0; v.land = 0;
+  v.bump = 0; v.land = 0; v.scrape = 0;
   v.t += dt;
   // one pass over the moving colliders per frame: only those within reach this frame
   const speed0 = Math.hypot(v.vx, v.vz);
@@ -647,7 +660,7 @@ function post(v, input, dt, world, hard) {
   v.lon = lon;
   const al = Math.abs(lon);
   // body: sprung toward the wheel contacts; past full droop it falls freely
-  const K = v.kind === 'bike' ? 220 : v.kind === 'car' ? 42 : 70, C = 2 * (v.kind === 'bike' ? 0.6 : v.kind === 'car' ? 0.28 : 0.35) * Math.sqrt(K);
+  const K = v.kind === 'bike' ? 220 : v.kind === 'car' ? susp.K : 70, C = 2 * (v.kind === 'bike' ? 0.6 : v.kind === 'car' ? susp.z : 0.35) * Math.sqrt(K);
   const comp = v.baseT - v.bodyY;
   const wasAir = comp < -0.1;
   const acc = comp > -0.1 ? K * comp - C * v.bodyV : -G;
@@ -656,18 +669,20 @@ function post(v, input, dt, world, hard) {
   if (v.bodyY < v.baseT - 0.12) { if (v.bodyV < -1.5) v.land = Math.max(v.land, -v.bodyV); v.bodyY = v.baseT - 0.12; v.bodyV = Math.max(0, v.bodyV); }
   if (wasAir && v.baseT - v.bodyY >= -0.1 && v.bodyV < -1) v.land = Math.max(v.land, -v.bodyV);
   // pitch / roll springs (with squat and dive from the acceleration)
-  const accel = dLon / dt;
+  // (the acceleration is low-passed: a gear change or a frame hitch no longer snaps the nose up and down)
   const car = v.kind === 'car';
-  const pT = v.pitchT + (v.kind === 'atv' ? clamp(accel, -8, 8) * 0.006 : car ? clamp(accel, -8, 8) * 0.0095 : 0);
-  const Kp = v.kind === 'bike' ? 260 : car ? 34 : 90, Cp = 2 * (car ? 0.3 : 0.45) * Math.sqrt(Kp);
+  v.accF = (v.accF ?? 0) + (dLon / dt - (v.accF ?? 0)) * (1 - Math.exp(-dt * 4));
+  const accel = v.accF;
+  const pT = v.pitchT + (v.kind === 'atv' ? clamp(accel, -8, 8) * 0.006 : car ? clamp(accel, -6, 6) * susp.pg : 0);
+  const Kp = v.kind === 'bike' ? 260 : car ? susp.K * 0.85 : 90, Cp = 2 * (car ? susp.z : 0.45) * Math.sqrt(Kp);
   v.pitchV += (Kp * (pT - v.pitch) - Cp * v.pitchV) * dt;
   v.pitch += v.pitchV * dt;
   if (v.kind === 'atv' || car) {
     // body roll: terrain plus a lean out of the turn (the convertible wallows on soft springs)
     const turn = -((v.yaw - (v._yaw ?? v.yaw) + Math.PI * 3) % (Math.PI * 2) - Math.PI) / dt;
     const rT = v.rollT + clamp(lon * turn, -9, 9) * (car ? 0.011 : 0.008);
-    const Kr = car ? 30 : 90;
-    v.rollV += (Kr * (rT - v.roll) - 2 * (car ? 0.3 : 0.4) * Math.sqrt(Kr) * v.rollV) * dt;
+    const Kr = car ? susp.K * 0.75 : 90;
+    v.rollV += (Kr * (rT - v.roll) - 2 * (car ? Math.min(susp.z, 0.6) : 0.4) * Math.sqrt(Kr) * v.rollV) * dt;
     v.roll += v.rollV * dt;
     v.turn = turn;
   } else {
@@ -678,6 +693,25 @@ function post(v, input, dt, world, hard) {
     const k = v.parked ? 5 : 8;
     v.lean += (leanT - v.lean) * (1 - Math.exp(-dt * k));
     v.roll = -v.lean + v.rollT;
+  }
+  // underbody: the belly hangs up on a bump (a speed bump, a kerb) when the ground under the middle of
+  // the car rises past the clearance: the body is held up, the car drags and throws sparks
+  if (car && !v.parked && !wasAir && S.wheels.length === 4) {
+    const zF = S.wheels[0][1], zR = S.wheels[2][1], so = Math.sin(v.yaw), co = Math.cos(v.yaw);
+    let hMax = -Infinity;
+    for (const f of [0.25, 0.5, 0.75]) {
+      const lz = zF + (zR - zF) * f;
+      hMax = Math.max(hMax, rideGround('car', v.x + lz * so, v.z + lz * co, world.groundAt, !!S.open));
+    }
+    const pen = hMax - (v.bodyY + susp.clear);
+    if (pen > 0) {
+      v.scrape = Math.min(1, pen / 0.05);
+      if (v.bodyY < hMax - susp.clear) { v.bodyY = hMax - susp.clear; v.bodyV = Math.max(v.bodyV, 0); }
+      const sp = Math.hypot(v.vx, v.vz);
+      if (sp > 0.1) { const d = Math.min(sp, (4 + 50 * pen) * dt); v.vx -= (v.vx / sp) * d; v.vz -= (v.vz / sp) * d; }
+      if (!(v._scr > 0)) v.land = Math.max(v.land, 2 + 20 * pen);
+    }
+    v._scr = v.scrape;
   }
   v._yaw = v.yaw;
   v.wheelRot += lon / S.wheelR * dt;

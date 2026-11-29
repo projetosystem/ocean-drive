@@ -14,6 +14,7 @@ import { buildBeach } from './world/beach.js';
 import { Walker } from './player/walker.js';
 import { EYE_HEIGHT, CURB_HEIGHT, SAND, WET_LINE_X, TOWERS, HOTEL, DISTRICT, setBumps } from './world/layout.js';
 import { createBumps } from './world/bumps.js';
+import { setSuspension } from './vehicles/sim.js';
 import { updateLod } from './world/lod.js'; // DISTRICT: per-block distance culling
 import { createAudio } from './audio/index.js'; // SOUND agent: synthesized spatial audio
 import { createBirds } from './world/birds.js'; // BIRDS: pelicans, gulls, sanderlings, grackles
@@ -348,6 +349,7 @@ window.__f1 = createF1Panel({
     cars: (hide) => { traffic.setOff?.(hide); vehicles.setFleetHidden?.(hide); cars.setParkedHidden?.(hide); },
     npcs: (hide) => people?.setHidden?.(hide),
     low: setLowGfx,
+    susp: (m) => setSuspension(m),
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
   },
   hud: document.getElementById('hud'), bodies: () => { const b = people?.bodies?.() ?? { npc: [], player: [] }; if (avatar?.P) b.player.push(avatar.P); return b; }, shot: SHOT });

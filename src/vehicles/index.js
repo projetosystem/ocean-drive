@@ -584,6 +584,15 @@ export function createVehicles(scene, {
         if (!LOW && rear && v.skid > 0.55 && kind === 'pavement' && al > 4 && Math.random() < dt * 14) spray.emit(wx, gy + 0.15, wz, (Math.random() - 0.5) * 0.6, 0.35, (Math.random() - 0.5) * 0.6, P_SMOKE);
       }
     });
+    // the belly scraping a bump: a stream of sparks thrown back from under the middle of the car
+    if (car && v.scrape > 0 && al > 1.5) {
+      const n = Math.round((LOW ? 40 : 110) * dt * v.scrape + Math.random());
+      for (let k = 0; k < n; k++) {
+        const sp = 1.5 + Math.random() * 3.5;
+        spray.emit(v.x + (Math.random() - 0.5) * 0.5, v.groundY + 0.03 + Math.random() * 0.1, v.z + (Math.random() - 0.5) * 0.5,
+          (v.lon >= 0 ? sy : -sy) * sp + (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 1.8, (v.lon >= 0 ? cy : -cy) * sp + (Math.random() - 0.5) * 1.2, P_SPARK);
+      }
+    }
     // contacts: sparks off metal / stone at speed, the camera jolts, a bumped traffic car stops
     const hit = v.hit;
     if (hit) {
