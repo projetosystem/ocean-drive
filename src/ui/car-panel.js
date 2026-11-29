@@ -1,15 +1,16 @@
 // Car panel, [Z]: which doors / bonnet / boot to open (each with its own slider) and the suspension
 // (how far to lower or raise the body, spring and damping), for the car you are in or next to.
-import { nearestOpenable, setPartOpen } from '../world/mta-vehicles.js';
+import { nearestOpenable, setPartOpen, WHEELSET, setWheelParams } from '../world/mta-vehicles.js';
 import { SUSPENSIONS, SUSP_LIMITS, setSuspensionParams, getSuspension } from '../vehicles/sim.js';
 
-const KEY = 'od.susp';
+const KEY = 'od.susp', WKEY = 'od.wheels';
 const PARTS = [['door_lf', 'Porta dianteira esquerda'], ['door_rf', 'Porta dianteira direita'], ['door_lr', 'Porta traseira esquerda'],
   ['door_rr', 'Porta traseira direita'], ['bonnet', 'Capô'], ['boot', 'Porta-malas']];
 
 export function createCarPanel({ pos, onSuspension, shot = false }) {
   if (shot) return null;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) setSuspensionParams(s); } catch { /* none saved */ }
+  try { const w = JSON.parse(localStorage.getItem(WKEY)); if (w) setWheelParams(w); } catch { /* none saved */ }
   onSuspension?.();
   const css = document.createElement('style');
   css.textContent = `
@@ -41,6 +42,11 @@ export function createCarPanel({ pos, onSuspension, shot = false }) {
     <div class="row"><label>Mola (dureza)</label><input id="carpk" type="range" step="1"><span class="n" id="carpkn"></span></div>
     <div class="row"><label>Amortecimento</label><input id="carpz" type="range" step="1"><span class="n" id="carpzn"></span></div>
     <div class="btns" id="carppre">${Object.entries(SUSPENSIONS).map(([k, v]) => `<button type="button" data-p="${k}">${v.label}</button>`).join('')}</div>
+    <h4>Rodas</h4>
+    <div class="row"><label>Para dentro</label><input id="carpoff" type="range" min="-5" max="12" step="1"><span class="n" id="carpoffn"></span></div>
+    <div class="row"><label>Cambagem dianteira</label><input id="carpcf" type="range" min="0" max="25" step="1"><span class="n" id="carpcfn"></span></div>
+    <div class="row"><label>Cambagem traseira</label><input id="carpcr" type="range" min="0" max="25" step="1"><span class="n" id="carpcrn"></span></div>
+    <div class="btns"><button id="carpwreset" type="button">Rodas padrão</button></div>
     <div class="hint">Rebaixar abaixa a carroceria sobre as rodas (negativo = levanta); quanto mais baixo, mais o fundo raspa nas lombadas.<br>Z ou Esc fecha · X capô · G porta-malas</div>`;
   document.body.appendChild(el);
   for (const t of ['keydown', 'keyup']) el.addEventListener(t, (e) => { if (e.code !== 'KeyZ' && e.key !== 'Escape') e.stopPropagation(); });
@@ -64,6 +70,20 @@ export function createCarPanel({ pos, onSuspension, shot = false }) {
   };
   for (const id of ['carpdrop', 'carpk', 'carpz']) $(id).addEventListener('input', apply);
   for (const b of el.querySelectorAll('[data-p]')) b.addEventListener('click', () => { setSuspensionParams(SUSPENSIONS[b.dataset.p]); apply(); });
+
+  function wheelUi() {
+    $('carpoff').value = Math.round(WHEELSET.off * 100); $('carpcf').value = WHEELSET.camF; $('carpcr').value = WHEELSET.camR;
+    $('carpoffn').textContent = Math.round(WHEELSET.off * 100) + ' cm';
+    $('carpcfn').textContent = Math.round(WHEELSET.camF) + '°';
+    $('carpcrn').textContent = Math.round(WHEELSET.camR) + '°';
+  }
+  const wapply = () => {
+    setWheelParams({ off: $('carpoff').value / 100, camF: +$('carpcf').value, camR: +$('carpcr').value });
+    try { localStorage.setItem(WKEY, JSON.stringify(WHEELSET)); } catch { /* private window */ }
+    wheelUi(); onSuspension?.();
+  };
+  for (const id of ['carpoff', 'carpcf', 'carpcr']) $(id).addEventListener('input', wapply);
+  $('carpwreset').addEventListener('click', () => { $('carpoff').value = 0; $('carpcf').value = 0; $('carpcr').value = 0; wapply(); });
 
   function partsUi() {
     const box = $('carpparts');
@@ -90,7 +110,7 @@ export function createCarPanel({ pos, onSuspension, shot = false }) {
       try { document.exitPointerLock?.(); } catch { /* none */ }
       const p = pos();
       target = nearestOpenable(p.x, p.z, 6);
-      partsUi(); suspUi();
+      partsUi(); suspUi(); wheelUi();
     }
   };
   addEventListener('keydown', (ev) => {

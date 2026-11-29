@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29: wheel setup, i8 doors closed, car panel while driving
+
+- Car panel (Z), new "Rodas" section: wheels in toward the body (-5..+12 cm), front and rear camber (top of the wheel leans in, 0..25 deg); saved in the browser.
+- Saveiro: the wheel dummies sat 6 cm off the radius (front low, rear high); wheels are now set to the radius, all four touch the road.
+- i8: the doors were exported still in their open pose (hence raised when "closed"); re-converted so they sit shut and swing up when opened.
+- The panel and X / G look for the car you are driving (not the camera, which in chase view is farther than 6 m away).
+- Door animation tolerates low frame rates.
+
 ## 2026-11-29: i8 scissor doors, doors on every MTA car
 
 - The i8's doors now swing up and out (the scissor flag was read from a name the loaded model did not carry, so they used the normal hinge and went inward).

@@ -336,7 +336,7 @@ function setLowGfx(on) {
 }
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
-window.__car = createCarPanel({ shot: SHOT, pos: () => camera.position, onSuspension: () => vehicles?.repose?.() });
+window.__car = createCarPanel({ shot: SHOT, pos: () => vehicles?.carSpot?.() ?? camera.position, onSuspension: () => vehicles?.repose?.() });
 const musicPanel = createMusicPanel({
   shot: SHOT,
   hooks: { out: () => audio.linkOut?.(), anchor: () => soundSystem?.anchor?.(), listener: () => camera.position, onOpen: () => audio.start?.() },

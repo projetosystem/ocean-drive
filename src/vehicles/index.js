@@ -436,8 +436,8 @@ export function createVehicles(scene, {
     else if (ev.code === 'KeyR' || ev.code === 'Backspace') recover();
     else if (ev.code === 'KeyX' || ev.code === 'KeyG') {
       // doors / bonnet / boot of the car you are in or standing next to
-      const p = rider ? camera.position : { x: walker.pos.x, z: walker.pos.y };
-      toggleCarParts(ev.code === 'KeyX' ? 'bonnet' : 'boot', p.x, p.z, rider ? 4 : 6);
+      const p = rider ? { x: rider.v.x, z: rider.v.z } : { x: walker.pos.x, z: walker.pos.y };
+      toggleCarParts(ev.code === 'KeyX' ? 'bonnet' : 'boot', p.x, p.z, rider ? 5 : 6);
     }
   });
   // (a tab switch can swallow the keyups: no key stays held down)
@@ -901,6 +901,8 @@ export function createVehicles(scene, {
     },
     // F1 panel: the parked cars off the map / back (the ones driven off stay)
     // the suspension preset changed: every car is drawn again at its new ride height
+    // where the car panel looks for a car: the one being ridden, else the walker
+    carSpot() { return rider ? { x: rider.v.x, z: rider.v.z } : { x: walker.pos.x, z: walker.pos.y }; },
     repose() { for (const e of list) if (e.kind === 'car' && e.drive) pose3(e, clock); },
     setFleetHidden(on) {
       if (!fleet) return;

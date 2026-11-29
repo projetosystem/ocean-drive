@@ -109,6 +109,12 @@ export function instantiate(gltf, { color = 0xb9bcbf, length = null, env = null,
     const w = model.getObjectByName('wheel_' + tag);
     if (w) wheels[tag] = w;
   }
+  // (a file whose wheel dummy sits well off the wheel's radius - the Saveiro's front 6 cm low, rear 6 cm
+  // high - gets the wheels set to the radius, so all four touch the road)
+  for (const w of Object.values(wheels)) {
+    const r = info.wheelR;
+    if (r && Math.abs(w.position.y - r) > 0.05) w.position.y = r;
+  }
   const driver = model.getObjectByName('driver');
   // the openable parts (doors, bonnet, boot): nodes part_<tag> hinged on their own origin
   const parts = {};
@@ -135,7 +141,7 @@ let partsRaf = 0, partsT = 0;
 const ease = (x) => x * x * (3 - 2 * x);
 function stepParts(now) {
   partsRaf = 0;
-  const dt = Math.min(0.1, (now - partsT) / 1000 || 0.016);
+  const dt = Math.min(0.25, (now - partsT) / 1000 || 0.016);
   partsT = now;
   let busy = false;
   for (const I of OPENABLE) {
@@ -193,6 +199,13 @@ export function seatAnchor(I) {
   return new THREE.Vector3(Math.abs(d.x), d.y, d.z);
 }
 // the player's view of a car instance (the interface of cars-glb.js makeDrivable)
+// wheel setup (car panel): `off` m the wheels move in toward the body, camber = degrees the top leans in
+export const WHEELSET = { off: 0, camF: 0, camR: 0 };
+export function setWheelParams(o = {}) {
+  for (const k of ['off', 'camF', 'camR']) if (Number.isFinite(o[k])) WHEELSET[k] = o[k];
+}
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion();
+const _AX = new THREE.Vector3(1, 0, 0), _AY = new THREE.Vector3(0, 1, 0), _AZ = new THREE.Vector3(0, 0, 1);
 export function carView(scene, I, kind) {
   const eye = new THREE.Object3D();
   const pelvis = new THREE.Object3D();
@@ -220,7 +233,11 @@ export function carView(scene, I, kind) {
       // (the suspension's ride height: the body and its panels move, the wheels stay on the ground)
       const drop = rideDrop();
       I.model.position.y = -(v.visSink ?? 0) - drop;
-      for (const w of wheels) if (w) { w._y0 ??= w.position.y; w.position.y = w._y0 + drop / I.scale; }
+      for (const w of wheels) if (w) {
+        w._y0 ??= w.position.y; w._x0 ??= w.position.x;
+        w.position.y = w._y0 + drop / I.scale;
+        w.position.x = w._x0 - Math.sign(w._x0) * WHEELSET.off / I.scale;
+      }
       const dd = v.steer, ad = Math.abs(dd), S = v.spec;
       let inner = dd, outer = dd;
       if (ad > 1e-4) {
@@ -229,10 +246,19 @@ export function carView(scene, I, kind) {
         outer = Math.sign(dd) * Math.atan(S.wheelbase / (R + S.track / 2));
       }
       const angFL = dd > 0 ? outer : inner, angFR = dd > 0 ? inner : outer;
-      wheels[0]?.rotation.set(v.wheelRot, -angFL, 0, 'YXZ');
-      wheels[1]?.rotation.set(v.wheelRot, -angFR, 0, 'YXZ');
-      wheels[2]?.rotation.set(v.wheelRot, 0, 0);
-      wheels[3]?.rotation.set(v.wheelRot, 0, 0);
+      // steer (y) * camber (z, top leans toward the body) * spin (x)
+      const pose = (w, steer, cam) => {
+        if (!w) return;
+        const c = Math.sign(w._x0 ?? w.position.x) * cam * Math.PI / 180;
+        _qa.setFromAxisAngle(_AY, steer);
+        _qb.setFromAxisAngle(_AZ, c);
+        _qc.setFromAxisAngle(_AX, v.wheelRot);
+        w.quaternion.copy(_qa).multiply(_qb).multiply(_qc);
+      };
+      pose(wheels[0], -angFL, WHEELSET.camF);
+      pose(wheels[1], -angFR, WHEELSET.camF);
+      pose(wheels[2], 0, WHEELSET.camR);
+      pose(wheels[3], 0, WHEELSET.camR);
       rig.wheelAngle = (v.steer / S.steerMax) * 0.75 * 2 * Math.PI;
       if (rig.body) {
         rig.body.visible = !!v.ridden && !rig.hidden;
