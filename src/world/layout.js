@@ -145,7 +145,7 @@ function smooth(a, b, v) {
 // Speed bumps (lombadas) across Ocean Drive's two lanes, mid-block between the cross streets (clear
 // of the crosswalks). The F1 panel can take them away: setBumps(false) flattens them in the ground
 // height too (world/bumps.js draws them).
-export const BUMPS = { zs: [-355, -245, -135, -45, 45, 135, 245, 355], len: 1.5, h: 0.1, on: true };
+export const BUMPS = { zs: [-355, -245, -135, -45, 45, 135, 245, 355], len: 2.0, h: 0.2, on: true };
 export function setBumps(on) { BUMPS.on = !!on; }
 export function bumpHeight(x, z) {
   if (!BUMPS.on || x < LANES.x0 - 0.01 || x > LANES.x1 + 0.01) return 0;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-28: no parked Mazda2, taller speed bumps
+
+- The parked Mazda2 is no longer built (nor its model loaded, nor its minimap pin).
+- Speed bumps 20 cm high and 4 m long (were 10 cm / 3 m).
+
 ## 2026-11-28: more bass in the equalizer, speed bumps
 
 - Equalizer: seven bands with three under 150 Hz (32 / 60 / 110 Hz), +-18 dB, new presets (Graves, Graves máximo, Paredão), a limiter against clipping and a spectrum that resolves the bass.

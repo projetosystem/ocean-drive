@@ -13,7 +13,6 @@ import { extentBounds } from './extent.js';
 import { registerLodHook, LOD } from './lod.js';
 import { QUALITY } from '../quality.js';
 import { staticCull } from '../renderer/batched-cull.js';
-import { loadMazda2, buildMazda2 } from './mazda2.js';
 import { loadMta, createMtaFleet, FLEET_POOL, seatAnchor, instantiate as mtaInstantiate, loaded as mtaLoaded } from './mta-vehicles.js';
 import {
   buildCars, buildParkedProcedural, carMovers, seat, groundReflect, clampRadiance,
@@ -45,7 +44,7 @@ export function preloadCars() {
   const hero = raw ? loader.loadAsync('/blender/_raw/convertible.glb').catch(() => null) : get('convertible');
   // (every MTA body the parked fleet / traffic / driving draw: in before the traffic is built)
   const mtaNames = [...new Set(Object.values(FLEET_POOL).flat())];
-  pending = Promise.all([hero, get('parked'), map('vinyl_nor'), map('carpet_nor'), loadMazda2(), ...mtaNames.map((n) => loadMta(n))]);
+  pending = Promise.all([hero, get('parked'), map('vinyl_nor'), map('carpet_nor'), Promise.resolve(null), ...mtaNames.map((n) => loadMta(n))]);
   return pending;
 }
 
@@ -1456,7 +1455,8 @@ export async function buildCarsGlb(scene, renderer) {
   });
   // the Mazda2 (models/mazda2.glb), parked in the nearest free bay to the hero; its box joins
   // the colliders
-  const mazda = buildMazda2(scene, mazdaGltf, { env, colliders, lodDistance: LOD.cars });
+  // (removed from the game on request: no Mazda2 is parked; the model is not even loaded)
+  const mazda = null;
   const all = [hero, ...pool, ...parkedClassics];
   probe.hide.push(hero.car, ...pool.map((m) => m.car), ...parkedClassics.map((m) => m.car));
   if (mazda) probe.hide.push(mazda.car);
