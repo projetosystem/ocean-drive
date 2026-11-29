@@ -14,7 +14,7 @@ import { buildBeach } from './world/beach.js';
 import { Walker } from './player/walker.js';
 import { EYE_HEIGHT, CURB_HEIGHT, SAND, WET_LINE_X, TOWERS, HOTEL, DISTRICT, setBumps } from './world/layout.js';
 import { createBumps } from './world/bumps.js';
-import { setSuspension } from './vehicles/sim.js';
+import { createCarPanel } from './ui/car-panel.js';
 import { updateLod } from './world/lod.js'; // DISTRICT: per-block distance culling
 import { createAudio } from './audio/index.js'; // SOUND agent: synthesized spatial audio
 import { createBirds } from './world/birds.js'; // BIRDS: pelicans, gulls, sanderlings, grackles
@@ -336,6 +336,7 @@ function setLowGfx(on) {
 }
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
+window.__car = createCarPanel({ shot: SHOT, pos: () => camera.position, onSuspension: () => vehicles?.repose?.() });
 const musicPanel = createMusicPanel({
   shot: SHOT,
   hooks: { out: () => audio.linkOut?.(), anchor: () => soundSystem?.anchor?.(), listener: () => camera.position, onOpen: () => audio.start?.() },
@@ -349,7 +350,6 @@ window.__f1 = createF1Panel({
     cars: (hide) => { traffic.setOff?.(hide); vehicles.setFleetHidden?.(hide); cars.setParkedHidden?.(hide); },
     npcs: (hide) => people?.setHidden?.(hide),
     low: setLowGfx,
-    susp: (m) => { setSuspension(m); vehicles?.repose?.(); },
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
   },
   hud: document.getElementById('hud'), bodies: () => { const b = people?.bodies?.() ?? { npc: [], player: [] }; if (avatar?.P) b.player.push(avatar.P); return b; }, shot: SHOT });

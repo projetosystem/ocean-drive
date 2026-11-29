@@ -39,19 +39,31 @@ export const MAX_SUBSTEPS = 16;
 const RESTITUTION = { wall: 0.1, post: 0.2, car: 0.3 };
 const FRICTION = 0.3;
 
-// Car suspension presets (F1 panel): K spring (body bounce; pitch and roll follow it), z damping
-// ratio, pg nose lift / dive per m/s2 of (smoothed) acceleration, clear the underbody clearance (m).
+// Car suspension (the car panel, [Z]): K spring (body bounce; pitch and roll follow it), z damping
+// ratio, drop how far the body is lowered (+) / raised (-) over the wheels in metres (it also sets
+// the underbody clearance, so a lowered car scrapes), pg nose lift / dive per m/s2 of acceleration.
 export const SUSPENSIONS = {
-  macia: { label: 'Macia', K: 30, z: 0.55, pg: 0.0045, clear: 0.15 },
-  normal: { label: 'Normal', K: 42, z: 0.65, pg: 0.0035, clear: 0.15 },
-  dura: { label: 'Dura', K: 70, z: 0.8, pg: 0.002, clear: 0.15 },
-  rebaixada: { label: 'Rebaixada (raspa mais)', K: 80, z: 0.8, pg: 0.002, clear: 0.07 },
-  alta: { label: 'Alta (jipe)', K: 36, z: 0.6, pg: 0.004, clear: 0.28 },
+  macia: { label: 'Macia', K: 30, z: 0.55, drop: 0 },
+  normal: { label: 'Normal', K: 42, z: 0.65, drop: 0 },
+  dura: { label: 'Dura', K: 70, z: 0.8, drop: 0 },
+  rebaixada: { label: 'Rebaixada', K: 80, z: 0.8, drop: 0.08 },
+  alta: { label: 'Alta (jipe)', K: 36, z: 0.6, drop: -0.13 },
 };
-let susp = SUSPENSIONS.normal;
-export function setSuspension(name) { susp = SUSPENSIONS[name] ?? SUSPENSIONS.normal; }
-// how far the body sits below (+) / above (-) its normal ride height with the chosen suspension (m)
-export const rideDrop = () => SUSPENSIONS.normal.clear - susp.clear;
+export const SUSP_LIMITS = { drop: [-0.15, 0.15], K: [20, 100], z: [0.4, 1] };
+const CLEAR0 = 0.15;
+const susp = { K: 42, z: 0.65, drop: 0, pg: 0.0035, clear: CLEAR0 };
+export function setSuspensionParams(o = {}) {
+  const c = (v, [a, b]) => Math.min(b, Math.max(a, v));
+  if (o.K != null) susp.K = c(+o.K, SUSP_LIMITS.K);
+  if (o.z != null) susp.z = c(+o.z, SUSP_LIMITS.z);
+  if (o.drop != null) susp.drop = c(+o.drop, SUSP_LIMITS.drop);
+  susp.pg = 0.147 / susp.K;
+  susp.clear = Math.max(0.02, CLEAR0 - susp.drop);
+}
+export const getSuspension = () => ({ K: susp.K, z: susp.z, drop: susp.drop });
+export function setSuspension(name) { const p = SUSPENSIONS[name] ?? SUSPENSIONS.normal; setSuspensionParams(p); }
+// how far the body sits below (+) / above (-) its normal ride height (m)
+export const rideDrop = () => susp.drop;
 
 
 // m/s: below this S selects reverse (and W drive) instead of braking

@@ -434,10 +434,10 @@ export function createVehicles(scene, {
     if (ev.code === 'KeyE' || ev.code === 'KeyF') toggle();
     else if (ev.code === 'KeyC' || ev.code === 'KeyV') toggleView();
     else if (ev.code === 'KeyR' || ev.code === 'Backspace') recover();
-    else if (ev.code === 'KeyZ' || ev.code === 'KeyX' || ev.code === 'KeyG') {
+    else if (ev.code === 'KeyX' || ev.code === 'KeyG') {
       // doors / bonnet / boot of the car you are in or standing next to
       const p = rider ? camera.position : { x: walker.pos.x, z: walker.pos.y };
-      toggleCarParts(ev.code === 'KeyZ' ? 'doors' : ev.code === 'KeyX' ? 'bonnet' : 'boot', p.x, p.z, rider ? 4 : 6);
+      toggleCarParts(ev.code === 'KeyX' ? 'bonnet' : 'boot', p.x, p.z, rider ? 4 : 6);
     }
   });
   // (a tab switch can swallow the keyups: no key stays held down)
@@ -590,13 +590,19 @@ export function createVehicles(scene, {
         if (!LOW && rear && v.skid > 0.55 && kind === 'pavement' && al > 4 && Math.random() < dt * 14) spray.emit(wx, gy + 0.15, wz, (Math.random() - 0.5) * 0.6, 0.35, (Math.random() - 0.5) * 0.6, P_SMOKE);
       }
     });
-    // the belly scraping a bump: a stream of sparks thrown back from under the middle of the car
+    // the belly scraping a bump: sparks thrown back from under the middle of the car and, more of
+    // them, along both sides of the body (the sills)
     if (car && v.scrape > 0 && al > 1.5) {
-      const n = Math.round((LOW ? 40 : 110) * dt * v.scrape + Math.random());
+      const sg = v.lon >= 0 ? 1 : -1, fx = -sy * sg, fz = -cy * sg;   // the way the car is moving
+      const lx = cy, lz = -sy;                                          // to the side
+      const half = (v.spec.track ?? 1.6) / 2 + 0.2, wb = v.spec.wheelbase ?? 2.6;
+      const n = Math.round((LOW ? 80 : 260) * dt * (0.4 + v.scrape) + Math.random() * 2);
       for (let k = 0; k < n; k++) {
-        const sp = 1.5 + Math.random() * 3.5;
-        spray.emit(v.x + (Math.random() - 0.5) * 0.5, v.groundY + 0.03 + Math.random() * 0.1, v.z + (Math.random() - 0.5) * 0.5,
-          (v.lon >= 0 ? sy : -sy) * sp + (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 1.8, (v.lon >= 0 ? cy : -cy) * sp + (Math.random() - 0.5) * 1.2, P_SPARK);
+        const side = Math.random() < 0.5 ? -1 : 1, mid = Math.random() < 0.22;
+        const along = (Math.random() - 0.5) * wb * 1.1, off = mid ? (Math.random() - 0.5) * 0.4 : side * half;
+        const back = 1.5 + Math.random() * 4, out = mid ? (Math.random() - 0.5) * 1.2 : side * (1 + Math.random() * 3);
+        spray.emit(v.x + fx * along + lx * off, v.groundY + 0.03 + Math.random() * 0.12, v.z + fz * along + lz * off,
+          -fx * back + lx * out, 0.6 + Math.random() * 2.2, -fz * back + lz * out, P_SPARK);
       }
     }
     // contacts: sparks off metal / stone at speed, the camera jolts, a bumped traffic car stops
@@ -800,7 +806,7 @@ export function createVehicles(scene, {
     if (offFail > 0) { offFail -= dt; showPrompt('No room to get out here'); }
     else if (v.stalled && !v.engineOn && e.startT <= 0) showPrompt(canRestart(v) ? '<b>W</b>restart' : 'Stalled — the water is too deep');
     else if (v.bogged) showPrompt('<b>S</b><b>W</b>rock it free &nbsp; <b>R</b>recover');
-    else showPrompt(offReq ? 'Stopping…' : hintT > 0 ? (e.kind === 'car' ? '<b>E</b>get out &nbsp; <b>Space</b>handbrake &nbsp; <b>C</b>camera &nbsp; <b>R</b>music &nbsp; <b>Z</b>doors <b>X</b>bonnet <b>G</b>boot &nbsp; <b>B</b>sound system' : '<b>E</b>get off') : '');
+    else showPrompt(offReq ? 'Stopping…' : hintT > 0 ? (e.kind === 'car' ? '<b>E</b>get out &nbsp; <b>Space</b>handbrake &nbsp; <b>C</b>camera &nbsp; <b>R</b>music &nbsp; <b>Z</b>car panel <b>X</b>bonnet <b>G</b>boot &nbsp; <b>B</b>sound system' : '<b>E</b>get off') : '');
     setTouch('off');
   }
   const _cam = new THREE.PerspectiveCamera();

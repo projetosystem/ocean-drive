@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29: car panel (Z): pick what opens, custom suspension, side sparks
+
+- **Z** opens a car panel (nearest car, or the one you are in): a slider per door / bonnet / boot to open each part as far as you want, plus Open all / Close all. X bonnet and G boot still toggle.
+- The same panel has the suspension: Rebaixar slider (lower up to 15 cm, or raise), spring hardness, damping and the presets; saved in the browser. The F1 suspension select was removed. Lower cars scrape more on the bumps.
+- Scraping throws sparks along both sides of the car and from the middle.
+
 ## 2026-11-28: doors, bonnet and boot open; the suspension lowers / raises the car
 
 - The MTA cars are converted again with the doors, the bonnet and the boot as separate nodes hinged on their dummies (dff2glb vehicle.py: part_door_lf / rf / lr / rr, part_bonnet, part_boot; the i8's scissor doors swing up). **Z** doors, **X** bonnet, **G** boot on the car you are in or standing next to (world/mta-vehicles.js toggleCarParts). Not on the convertible hero, nor on parked cars still drawn from the batch (they switch to the full model when you come within ~60 m).

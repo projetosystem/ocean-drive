@@ -141,6 +141,7 @@ function stepParts(now) {
     for (const [t, p] of Object.entries(I.parts)) {
       if (p.cur === p.tgt) continue;
       p.cur += Math.sign(p.tgt - p.cur) * Math.min(Math.abs(p.tgt - p.cur), dt / 0.55);
+      if (Math.abs(p.tgt - p.cur) < 1e-3) p.cur = p.tgt;
       const [axis, ang] = I.scissor && t.startsWith('door') ? ['x', 1.05] : OPEN_ANGLE[t];
       p.node.rotation.set(0, 0, 0);
       p.node.rotation[axis] = ang * ease(p.cur);
@@ -151,13 +152,24 @@ function stepParts(now) {
 }
 // the nearest openable car within maxD of (x, z) that is in the scene: kind = 'doors' | 'bonnet' | 'boot'.
 // Returns what it did ('open' / 'close') or null when no such car / part is near
-export function toggleCarParts(kind, x, z, maxD = 6) {
+export function nearestOpenable(x, z, maxD = 6) {
   let best = null, bd = maxD;
   for (const I of OPENABLE) {
     if (!I.root.parent || !I.root.visible) continue;
     const d = Math.hypot(I.root.position.x - x, I.root.position.z - z);
     if (d < bd) { bd = d; best = I; }
   }
+  return best;
+}
+// the car panel: set one part of an instance to a fraction open (0..1)
+export function setPartOpen(I, tag, f) {
+  const p = I?.parts?.[tag];
+  if (!p) return;
+  p.tgt = Math.min(1, Math.max(0, f));
+  if (!partsRaf) { partsT = performance.now(); partsRaf = requestAnimationFrame(stepParts); }
+}
+export function toggleCarParts(kind, x, z, maxD = 6) {
+  const best = nearestOpenable(x, z, maxD);
   if (!best) return null;
   const tags = kind === 'doors' ? ['door_lf', 'door_rf', 'door_lr', 'door_rr'] : [kind];
   const have = tags.filter((t) => best.parts[t]);
