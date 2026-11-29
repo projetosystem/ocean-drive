@@ -26,6 +26,7 @@ import { createHud } from '../ui/hud.js';
 import { createSpray, createWake, P_WATER, P_SAND, P_SPARK, P_GRASS, P_SMOKE, P_MIST } from './spray.js';
 import { createDamage, DENT_SPEED } from './damage.js';
 import { loadViewPref, saveViewPref } from '../player/view-pref.js';
+import { toggleCarParts } from '../world/mta-vehicles.js';
 
 export const PARKED = {
   bike: { x: 7.5, z: -26.5, yaw: -0.17 },
@@ -433,6 +434,11 @@ export function createVehicles(scene, {
     if (ev.code === 'KeyE' || ev.code === 'KeyF') toggle();
     else if (ev.code === 'KeyC' || ev.code === 'KeyV') toggleView();
     else if (ev.code === 'KeyR' || ev.code === 'Backspace') recover();
+    else if (ev.code === 'KeyZ' || ev.code === 'KeyX' || ev.code === 'KeyG') {
+      // doors / bonnet / boot of the car you are in or standing next to
+      const p = rider ? camera.position : { x: walker.pos.x, z: walker.pos.y };
+      toggleCarParts(ev.code === 'KeyZ' ? 'doors' : ev.code === 'KeyX' ? 'bonnet' : 'boot', p.x, p.z, rider ? 4 : 6);
+    }
   });
   // (a tab switch can swallow the keyups: no key stays held down)
   addEventListener('visibilitychange', () => { if (document.hidden) walker.keys.clear(); });
@@ -794,7 +800,7 @@ export function createVehicles(scene, {
     if (offFail > 0) { offFail -= dt; showPrompt('No room to get out here'); }
     else if (v.stalled && !v.engineOn && e.startT <= 0) showPrompt(canRestart(v) ? '<b>W</b>restart' : 'Stalled — the water is too deep');
     else if (v.bogged) showPrompt('<b>S</b><b>W</b>rock it free &nbsp; <b>R</b>recover');
-    else showPrompt(offReq ? 'Stopping…' : hintT > 0 ? (e.kind === 'car' ? '<b>E</b>get out &nbsp; <b>Space</b>handbrake &nbsp; <b>C</b>camera &nbsp; <b>R</b>music &nbsp; <b>B</b>sound system' : '<b>E</b>get off') : '');
+    else showPrompt(offReq ? 'Stopping…' : hintT > 0 ? (e.kind === 'car' ? '<b>E</b>get out &nbsp; <b>Space</b>handbrake &nbsp; <b>C</b>camera &nbsp; <b>R</b>music &nbsp; <b>Z</b>doors <b>X</b>bonnet <b>G</b>boot &nbsp; <b>B</b>sound system' : '<b>E</b>get off') : '');
     setTouch('off');
   }
   const _cam = new THREE.PerspectiveCamera();
@@ -888,6 +894,8 @@ export function createVehicles(scene, {
       return true;
     },
     // F1 panel: the parked cars off the map / back (the ones driven off stay)
+    // the suspension preset changed: every car is drawn again at its new ride height
+    repose() { for (const e of list) if (e.kind === 'car' && e.drive) pose3(e, clock); },
     setFleetHidden(on) {
       if (!fleet) return;
       const used = new Set(list.map((q) => q.spot).filter(Boolean));

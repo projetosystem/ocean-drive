@@ -349,7 +349,7 @@ window.__f1 = createF1Panel({
     cars: (hide) => { traffic.setOff?.(hide); vehicles.setFleetHidden?.(hide); cars.setParkedHidden?.(hide); },
     npcs: (hide) => people?.setHidden?.(hide),
     low: setLowGfx,
-    susp: (m) => setSuspension(m),
+    susp: (m) => { setSuspension(m); vehicles?.repose?.(); },
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
   },
   hud: document.getElementById('hud'), bodies: () => { const b = people?.bodies?.() ?? { npc: [], player: [] }; if (avatar?.P) b.player.push(avatar.P); return b; }, shot: SHOT });

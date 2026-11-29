@@ -50,6 +50,8 @@ export const SUSPENSIONS = {
 };
 let susp = SUSPENSIONS.normal;
 export function setSuspension(name) { susp = SUSPENSIONS[name] ?? SUSPENSIONS.normal; }
+// how far the body sits below (+) / above (-) its normal ride height with the chosen suspension (m)
+export const rideDrop = () => SUSPENSIONS.normal.clear - susp.clear;
 
 
 // m/s: below this S selects reverse (and W drive) instead of braking

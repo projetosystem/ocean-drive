@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LOD } from './lod.js';
+import { rideDrop } from '../vehicles/sim.js';
 
 const BASE = 'models/mta/';
 const FLIP_Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
@@ -109,9 +110,65 @@ export function instantiate(gltf, { color = 0xb9bcbf, length = null, env = null,
     if (w) wheels[tag] = w;
   }
   const driver = model.getObjectByName('driver');
+  // the openable parts (doors, bonnet, boot): nodes part_<tag> hinged on their own origin
+  const parts = {};
+  for (const t of Object.keys(OPEN_ANGLE)) { const n = model.getObjectByName('part_' + t); if (n) parts[t] = { node: n, cur: 0, tgt: 0 }; }
+  const scissor = /i8/.test(src.name ?? '');
   const box = new THREE.Box3().setFromObject(model);
-  return { root, model, wheels, driver, paint, scale: s, info, len: (info.length ?? 4.5) * s, wheelR: (info.wheelR ?? 0.34) * s,
+  const I = { root, model, wheels, driver, paint, parts, scissor, scale: s, info, len: (info.length ?? 4.5) * s, wheelR: (info.wheelR ?? 0.34) * s,
     zc: (box.max.z + box.min.z) / 2, top: box.max.y, width: (info.width ?? 1.9) * s };
+  if (Object.keys(parts).length) OPENABLE.add(I);
+  return I;
+}
+
+// ---------------------------------------------------------------------------
+// doors, bonnet and boot: Z doors, X bonnet, G boot (vehicles/index.js), on the car the player is
+// in or standing next to. Each part is a node hinged on its own origin (the converted models carry
+// them separately); the angle eases toward its target.
+const OPEN_ANGLE = {   // [axis, radians]: left doors swing out toward +x, right toward -x
+  door_lf: ['y', -1.15], door_rf: ['y', 1.15], door_lr: ['y', -1.0], door_rr: ['y', 1.0],
+  bonnet: ['x', -0.95], boot: ['x', 0.95],
+};
+const OPENABLE = new Set();
+let partsRaf = 0, partsT = 0;
+const ease = (x) => x * x * (3 - 2 * x);
+function stepParts(now) {
+  partsRaf = 0;
+  const dt = Math.min(0.1, (now - partsT) / 1000 || 0.016);
+  partsT = now;
+  let busy = false;
+  for (const I of OPENABLE) {
+    for (const [t, p] of Object.entries(I.parts)) {
+      if (p.cur === p.tgt) continue;
+      p.cur += Math.sign(p.tgt - p.cur) * Math.min(Math.abs(p.tgt - p.cur), dt / 0.55);
+      const [axis, ang] = I.scissor && t.startsWith('door') ? ['x', 1.05] : OPEN_ANGLE[t];
+      p.node.rotation.set(0, 0, 0);
+      p.node.rotation[axis] = ang * ease(p.cur);
+      if (p.cur !== p.tgt) busy = true;
+    }
+  }
+  if (busy) partsRaf = requestAnimationFrame(stepParts);
+}
+// the nearest openable car within maxD of (x, z) that is in the scene: kind = 'doors' | 'bonnet' | 'boot'.
+// Returns what it did ('open' / 'close') or null when no such car / part is near
+export function toggleCarParts(kind, x, z, maxD = 6) {
+  let best = null, bd = maxD;
+  for (const I of OPENABLE) {
+    if (!I.root.parent || !I.root.visible) continue;
+    const d = Math.hypot(I.root.position.x - x, I.root.position.z - z);
+    if (d < bd) { bd = d; best = I; }
+  }
+  if (!best) return null;
+  const tags = kind === 'doors' ? ['door_lf', 'door_rf', 'door_lr', 'door_rr'] : [kind];
+  const have = tags.filter((t) => best.parts[t]);
+  if (!have.length) return null;
+  const open = have.some((t) => best.parts[t].tgt === 0);
+  for (const t of have) best.parts[t].tgt = open ? 1 : 0;
+  if (!partsRaf) { partsT = performance.now(); partsRaf = requestAnimationFrame(stepParts); }
+  return open ? 'open' : 'close';
+}
+function closeParts(I) {
+  for (const [t, p] of Object.entries(I.parts ?? {})) { p.cur = p.tgt = 0; p.node.rotation.set(0, 0, 0); }
 }
 
 const tmpA = new THREE.Vector3();
@@ -144,7 +201,10 @@ export function carView(scene, I, kind) {
       const lift = Math.min(0.1, Math.max(0, Math.abs(v.pitch) * I.len * 0.5 - 0.04, Math.abs(v.roll) * 0.95 - 0.06));
       g.position.set(v.x, v.bodyY + lift, v.z);
       g.rotation.set(-v.pitch, v.yaw + Math.PI, -v.roll, 'YXZ');
-      I.model.position.y = -(v.visSink ?? 0);
+      // (the suspension's ride height: the body and its panels move, the wheels stay on the ground)
+      const drop = rideDrop();
+      I.model.position.y = -(v.visSink ?? 0) - drop;
+      for (const w of wheels) if (w) { w._y0 ??= w.position.y; w.position.y = w._y0 + drop / I.scale; }
       const dd = v.steer, ad = Math.abs(dd), S = v.spec;
       let inner = dd, outer = dd;
       if (ad > 1e-4) {
@@ -173,7 +233,7 @@ export function carView(scene, I, kind) {
       body.visible = false;
       return () => { pelvis.remove(body); rig.body = rig.update = null; };
     },
-    dispose() { scene.remove(I.root); },
+    dispose() { scene.remove(I.root); OPENABLE.delete(I); },
   };
   return view;
 }
@@ -264,6 +324,7 @@ export function createMtaFleet(scene, fleet, { env, seat, near = 62 }) {
       I.name = name;
     }
     I.paint.color.setHex(c.color);
+    closeParts(I);
     return I;
   };
   const hideBatch = (c, hide) => {

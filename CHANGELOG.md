@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-28: doors, bonnet and boot open; the suspension lowers / raises the car
+
+- The MTA cars are converted again with the doors, the bonnet and the boot as separate nodes hinged on their dummies (dff2glb vehicle.py: part_door_lf / rf / lr / rr, part_bonnet, part_boot; the i8's scissor doors swing up). **Z** doors, **X** bonnet, **G** boot on the car you are in or standing next to (world/mta-vehicles.js toggleCarParts). Not on the convertible hero, nor on parked cars still drawn from the batch (they switch to the full model when you come within ~60 m).
+- F1 suspension presets also set the ride height: Rebaixada lowers the body 8 cm over the wheels, Alta raises it 13 cm.
+
 ## 2026-11-28: car suspension, underbody scraping
 
 - Cars: the nose lift / dive under acceleration is low-passed and better damped (it used to flick up and down); suspension presets in F1 (Macia, Normal, Dura, Rebaixada, Alta) set spring, damping, pitch and underbody clearance.
