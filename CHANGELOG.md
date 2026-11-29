@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29: i8 scissor doors, doors on every MTA car
+
+- The i8's doors now swing up and out (the scissor flag was read from a name the loaded model did not carry, so they used the normal hinge and went inward).
+- The Z / X / G search uses world positions, so the traffic's MTA cars (whose group is moved, not the instance) can be opened too.
+
 ## 2026-11-29: car panel (Z): pick what opens, custom suspension, side sparks
 
 - **Z** opens a car panel (nearest car, or the one you are in): a slider per door / bonnet / boot to open each part as far as you want, plus Open all / Close all. X bonnet and G boot still toggle.

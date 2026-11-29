@@ -62,7 +62,7 @@ export function loadMta(name) {
   if (new URLSearchParams(location.search).has('shot')) return Promise.resolve(null);
   if (!cache.has(name)) {
     cache.set(name, new GLTFLoader().loadAsync(`${BASE}${name}.glb`)
-      .then((g) => { fixNormals(g); loaded.set(name, g); return g; })
+      .then((g) => { fixNormals(g); g.userData.mtaName = name; loaded.set(name, g); return g; })
       .catch((e) => { console.warn('mta: ' + name + ' failed', e); return null; }));
   }
   return cache.get(name);
@@ -113,7 +113,7 @@ export function instantiate(gltf, { color = 0xb9bcbf, length = null, env = null,
   // the openable parts (doors, bonnet, boot): nodes part_<tag> hinged on their own origin
   const parts = {};
   for (const t of Object.keys(OPEN_ANGLE)) { const n = model.getObjectByName('part_' + t); if (n) parts[t] = { node: n, cur: 0, tgt: 0 }; }
-  const scissor = /i8/.test(src.name ?? '');
+  const scissor = /i8/.test(gltf.userData?.mtaName ?? src.name ?? '');
   const box = new THREE.Box3().setFromObject(model);
   const I = { root, model, wheels, driver, paint, parts, scissor, scale: s, info, len: (info.length ?? 4.5) * s, wheelR: (info.wheelR ?? 0.34) * s,
     zc: (box.max.z + box.min.z) / 2, top: box.max.y, width: (info.width ?? 1.9) * s };
@@ -130,6 +130,7 @@ const OPEN_ANGLE = {   // [axis, radians]: left doors swing out toward +x, right
   bonnet: ['x', -0.95], boot: ['x', 0.95],
 };
 const OPENABLE = new Set();
+const tmpW = new THREE.Vector3();
 let partsRaf = 0, partsT = 0;
 const ease = (x) => x * x * (3 - 2 * x);
 function stepParts(now) {
@@ -155,8 +156,11 @@ function stepParts(now) {
 export function nearestOpenable(x, z, maxD = 6) {
   let best = null, bd = maxD;
   for (const I of OPENABLE) {
-    if (!I.root.parent || !I.root.visible) continue;
-    const d = Math.hypot(I.root.position.x - x, I.root.position.z - z);
+    let vis = !!I.root.parent;
+    for (let o = I.root; o && vis; o = o.parent) vis = o.visible;
+    if (!vis) continue;
+    I.root.getWorldPosition(tmpW);
+    const d = Math.hypot(tmpW.x - x, tmpW.z - z);
     if (d < bd) { bd = d; best = I; }
   }
   return best;
