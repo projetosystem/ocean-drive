@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07: doors open when you get in and out
+
+- Getting into any car with MTA doors (driver or passenger side): that front door swings open, stays through the camera transition and shuts behind you. Getting out: the door on your exit side swings open and shuts after ~2 s. A door you opened yourself in the Z panel is left as it was. The hero convertible has no door parts yet, so it has no animation.
+
 ## 2026-11-29: wheel setup, i8 doors closed, car panel while driving
 
 - Car panel (Z), new "Rodas" section: wheels in toward the body (-5..+12 cm), front and rear camber (top of the wheel leans in, 0..25 deg); saved in the browser.

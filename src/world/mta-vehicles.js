@@ -178,6 +178,25 @@ export function setPartOpen(I, tag, f) {
   p.tgt = Math.min(1, Math.max(0, f));
   if (!partsRaf) { partsT = performance.now(); partsRaf = requestAnimationFrame(stepParts); }
 }
+// getting in / out: the front door nearest to (sx, sz) of the car at (cx, cz) swings open, stays `holdMs`, shuts
+// (a door the player had already opened stays open). Returns false when the car has no doors.
+const _dp = new THREE.Vector3();
+export function swingDoor(cx, cz, sx, sz, holdMs = 1500) {
+  const I = nearestOpenable(cx, cz, 4);
+  if (!I) return false;
+  let tag = null, bd = 1e9;
+  for (const t of ['door_lf', 'door_rf']) {
+    const p = I.parts[t]; if (!p) continue;
+    p.node.getWorldPosition(_dp);
+    const d = Math.hypot(_dp.x - sx, _dp.z - sz);
+    if (d < bd) { bd = d; tag = t; }
+  }
+  if (!tag) return false;
+  const was = I.parts[tag].tgt;
+  setPartOpen(I, tag, 1);
+  if (was === 0) setTimeout(() => { if (I.parts?.[tag]) setPartOpen(I, tag, 0); }, holdMs);
+  return true;
+}
 export function toggleCarParts(kind, x, z, maxD = 6) {
   const best = nearestOpenable(x, z, maxD);
   if (!best) return null;

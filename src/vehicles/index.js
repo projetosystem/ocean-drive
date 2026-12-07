@@ -26,7 +26,7 @@ import { createHud } from '../ui/hud.js';
 import { createSpray, createWake, P_WATER, P_SAND, P_SPARK, P_GRASS, P_SMOKE, P_MIST } from './spray.js';
 import { createDamage, DENT_SPEED } from './damage.js';
 import { loadViewPref, saveViewPref } from '../player/view-pref.js';
-import { toggleCarParts } from '../world/mta-vehicles.js';
+import { toggleCarParts, swingDoor } from '../world/mta-vehicles.js';
 
 export const PARKED = {
   bike: { x: 7.5, z: -26.5, yaw: -0.17 },
@@ -336,6 +336,11 @@ export function createVehicles(scene, {
     const fromTp = footView() === 'tp';
     trans = { t: 0, dur: (e.kind === 'car' ? (slide ? 1.1 : 0.6) : 0.4) + (fromTp ? 0.4 : 0), dip: e.kind === 'car' && !fromTp ? 0.25 : 0, pos: camera.position.clone(), quat: camera.quaternion.clone(), rel0: rel, pitch0: walker.pitch, fromTp };
     onMount?.(e, door, fromTp);
+    if (e.kind === 'car') {
+      // the door swings open as you get in and shuts behind you
+      const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), lx = door === 'passenger' ? 1.1 : -1.1;
+      swingDoor(v.x, v.z, v.x + lx * cs, v.z - lx * sn, (trans.dur + 0.3) * 1000);
+    }
     walker.vel.set(0, 0);
     walker.jumpReq = false;
     hintT = 4;
@@ -376,6 +381,7 @@ export function createVehicles(scene, {
       const heading = THREE.MathUtils.radToDeg(Math.atan2(_v.x, -_v.z));
       const pitch = view === 'chase' && e.kind === 'car' ? -4 : THREE.MathUtils.radToDeg(walker.pitch);
       walker.set(x, feet + EYE_HEIGHT, z, heading, pitch);
+      if (e.kind === 'car') swingDoor(v.x, v.z, x, z, 1800);
       v.ridden = false; v.parked = true;
       v.vx = v.vz = 0; v.lon = 0; v.steer *= 0.3; v.airY = 0; v.vyAir = 0;
       if (v.yawV) v.yawV = 0;
