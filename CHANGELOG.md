@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07: spectator mode (N)
+
+- **N** (on foot) turns on the spectator camera: the character stays put, the camera flies free (WASD, Space up, C down, Shift fast, mouse wheel = speed). **Tab** follows the nearest car (Tab again = next car, Shift+Tab previous): mouse orbits, wheel zooms; **F** back to the free camera; **N** leaves. Cars, traffic and sound (heard from the camera) keep running. Not available while driving.
+
 ## 2026-12-07: doors open when you get in and out
 
 - Getting into any car with MTA doors (driver or passenger side): that front door swings open, stays through the camera transition and shuts behind you. Getting out: the door on your exit side swings open and shuts after ~2 s. A door you opened yourself in the Z panel is left as it was. The hero convertible has no door parts yet, so it has no animation.

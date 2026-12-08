@@ -15,6 +15,7 @@ import { Walker } from './player/walker.js';
 import { EYE_HEIGHT, CURB_HEIGHT, SAND, WET_LINE_X, TOWERS, HOTEL, DISTRICT, setBumps } from './world/layout.js';
 import { createBumps } from './world/bumps.js';
 import { createCarPanel } from './ui/car-panel.js';
+import { createSpectator } from './player/spectator.js';
 import { updateLod } from './world/lod.js'; // DISTRICT: per-block distance culling
 import { createAudio } from './audio/index.js'; // SOUND agent: synthesized spatial audio
 import { createBirds } from './world/birds.js'; // BIRDS: pelicans, gulls, sanderlings, grackles
@@ -337,6 +338,20 @@ function setLowGfx(on) {
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
 window.__car = createCarPanel({ shot: SHOT, pos: () => vehicles?.carSpot?.() ?? camera.position, onSuspension: () => vehicles?.repose?.() });
+// spectator mode (N): free camera / follow a car; the body stays put
+const spectator = createSpectator({
+  shot: SHOT,
+  camera,
+  canSpectate: () => !vehicles?.riding,
+  groundAt: (x, z) => beach.groundAt(x, z),
+  targets: () => {
+    const out = [];
+    for (const e of vehicles?.list ?? []) if (e?.v && !e.spot) out.push({ x: e.v.x, z: e.v.z, y: e.v.groundY });
+    for (const c of traffic?.cars ?? []) if (c && !c.hidden) out.push({ x: c.x, z: c.z });
+    return out;
+  },
+});
+window.__spectator = spectator;
 const musicPanel = createMusicPanel({
   shot: SHOT,
   hooks: { out: () => audio.linkOut?.(), anchor: () => soundSystem?.anchor?.(), listener: () => camera.position, onOpen: () => audio.start?.() },
@@ -660,7 +675,7 @@ function frame(t) {
 
   prof('misc');
   if (!SHOT) {
-    if (!vehicles.riding) controls.update(dt);
+    if (!vehicles.riding && !spectator.active) controls.update(dt);
     prof('walker');
     vehicles.update(dt);
     soundSystem?.update(dt);
@@ -671,8 +686,9 @@ function frame(t) {
     if (!riding) {
       if (footView.mode === 'tp') { nearCarCircles(); footCam.update(controls, dt, camera); } else footCam.blendOnto(camera, dt);
     }
-    avatar?.update(dt, { body: !riding && (footView.mode === 'tp' || footCam.blending), camera, riding, mounting: vehicles.mounting });
+    avatar?.update(dt, { body: !riding && !spectator.active && (footView.mode === 'tp' || footCam.blending), camera, riding, mounting: vehicles.mounting });
     prof('avatar');
+    spectator.update(dt);
     director?.update(dt);   // CAPTURE: the autopilot's keys and the cinematic camera
   }
   if (!SHOT) {
