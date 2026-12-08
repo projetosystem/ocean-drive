@@ -14,6 +14,9 @@ import { buildBeach } from './world/beach.js';
 import { Walker } from './player/walker.js';
 import { EYE_HEIGHT, CURB_HEIGHT, SAND, WET_LINE_X, TOWERS, HOTEL, DISTRICT, setBumps } from './world/layout.js';
 import { createBumps } from './world/bumps.js';
+import { createEndless } from './world/endless.js';
+import { setEndlessExtent } from './world/extent.js';
+import { ENDLESS as TRAFFIC_ENDLESS } from './world/traffic-sim.js';
 import { createCarPanel } from './ui/car-panel.js';
 import { createSpectator } from './player/spectator.js';
 import { updateLod } from './world/lod.js'; // DISTRICT: per-block distance culling
@@ -337,6 +340,27 @@ function setLowGfx(on) {
 }
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
+// endless street (F1): the world past the district keeps going, generated around the viewer
+const endless = SHOT ? null : createEndless(scene, { requestShadow });
+function setEndless(on) {
+  if (!endless || endless.on === on) return;
+  setEndlessExtent(on);
+  if (walkWorld.bounds) {
+    walkWorld.bounds.z0 = on ? -1e7 : extentBounds(QUALITY.tier).z0;
+    walkWorld.bounds.z1 = on ? 1e7 : extentBounds(QUALITY.tier).z1;
+  }
+  TRAFFIC_ENDLESS.on = on;
+  // the road-closed barricades and cones at the ends of the world are not needed (or wanted)
+  const none = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), S1 = new THREE.Vector3(1, 1, 1);
+  for (const p of dynProps?.props ?? []) {
+    if (Math.abs(p.home.pos.z) < 400 || p.state !== 'rest') continue;
+    for (const c of p.cols) c.r = on ? 0 : c.r0;
+    for (const m of p.K.meshes) { m.setMatrixAt(p.i, on ? none : M.compose(p.home.pos, p.home.q, S1)); m.instanceMatrix.needsUpdate = true; }
+  }
+  endless.setOn(on);
+  window.__endlessOn = on;
+}
+window.__setEndless = setEndless;
 window.__car = createCarPanel({ shot: SHOT, pos: () => vehicles?.carSpot?.() ?? camera.position, onSuspension: () => vehicles?.repose?.() });
 // spectator mode (N): free camera / follow a car; the body stays put
 const spectator = createSpectator({
@@ -366,6 +390,7 @@ window.__f1 = createF1Panel({
     npcs: (hide) => people?.setHidden?.(hide),
     low: setLowGfx,
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
+    endless: setEndless,
   },
   hud: document.getElementById('hud'), bodies: () => { const b = people?.bodies?.() ?? { npc: [], player: [] }; if (avatar?.P) b.player.push(avatar.P); return b; }, shot: SHOT });
 window.__radio = { next: () => musicPanel?.toggle(), get station() { return -1; }, get name() { return 'Off'; }, ui: radioUi };
@@ -689,6 +714,7 @@ function frame(t) {
     avatar?.update(dt, { body: !riding && !spectator.active && (footView.mode === 'tp' || footCam.blending), camera, riding, mounting: vehicles.mounting });
     prof('avatar');
     spectator.update(dt);
+    if (endless?.on) { TRAFFIC_ENDLESS.zc = camera.position.z; endless.update(dt, camera.position.z); }
     director?.update(dt);   // CAPTURE: the autopilot's keys and the cinematic camera
   }
   if (!SHOT) {

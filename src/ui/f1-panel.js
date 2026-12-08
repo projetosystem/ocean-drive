@@ -48,6 +48,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
     <div class="row"><button id="f1despawn" type="button" style="flex:1">Despawnar o carro spawnado (mais perto)</button></div>
     <div class="row"><input type="checkbox" id="f1nocars"><label for="f1nocars" style="margin:0">Tirar os carros do mapa</label></div>
     <div class="row"><input type="checkbox" id="f1nonpc"><label for="f1nonpc" style="margin:0">Tirar os NPCs do mapa</label></div>
+    <div class="row"><input type="checkbox" id="f1endless"><label for="f1endless" style="margin:0">Rua infinita (prédios, pedestres e trânsito sem fim)</label></div>
     <div class="row"><input type="checkbox" id="f1nobump"><label for="f1nobump" style="margin:0">Tirar as lombadas do mapa</label></div>
     <div class="row"><input type="checkbox" id="f1low"><label for="f1low" style="margin:0">Gráficos baixos (PC fraco)</label></div>
     <label>Sons (marque para tirar)</label>
@@ -84,6 +85,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
   const applyToggles = () => { hooks.cars?.(st.noCars); hooks.npcs?.(st.noNpcs); hooks.bumps?.(st.noBumps); hooks.low?.(st.low); applyMutes(); };
   $('f1nocars').addEventListener('change', () => { st.noCars = $('f1nocars').checked; save(st); hooks.cars?.(st.noCars); });
   $('f1nonpc').addEventListener('change', () => { st.noNpcs = $('f1nonpc').checked; save(st); hooks.npcs?.(st.noNpcs); });
+  $('f1endless').addEventListener('change', () => hooks.endless?.($('f1endless').checked));
   $('f1nobump').addEventListener('change', () => { st.noBumps = $('f1nobump').checked; save(st); hooks.bumps?.(st.noBumps); });
   $('f1low').addEventListener('change', () => { st.low = $('f1low').checked; save(st); hooks.low?.(st.low); });
   // the frame-rate readout: its own counter (frames over the last half second)

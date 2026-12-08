@@ -18,6 +18,8 @@ import { LANES, CROSSWALK_Z, CROSS_STREETS, crossLegs, SIDEWALK_W, SIDEWALK_E } 
 
 export const LANE_X = { 1: LANES.centerX - 1.75, [-1]: LANES.centerX + 1.75 };
 export const END_Z = 460;             // loop ends: re-entry beyond the district, out of sight
+// endless street: the loop window follows the viewer (zc) instead of being fixed at +-END_Z
+export const ENDLESS = { on: false, zc: 0 };
 export const LANE_HALF = 1.15;        // half width of a car's swept path (for obstacles)
 export const IDM = { a: 1.0, b: 1.8, T: 1.5, s0: 2.4, s0Stop: 0.7, s0Obst: 2.2, delta: 4 };
 const BRAKE_HARD = 5;                 // m/s2: beyond this a car can't stop for a line: it goes
@@ -231,7 +233,17 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   // re-entry at a loop end: the other lane, out of sight, once the lane's next gap has opened
   // behind the last car in (a new model and colour, unlike the car it follows)
   function tryRespawn(c, viewer) {
-    const dir = -c.dir, z = -dir * END_Z;
+    const dir = -c.dir;
+    if (ENDLESS.on) {
+      // anywhere in the window around the viewer, out of sight (150 m) and clear of the other cars in the lane
+      const zz = ENDLESS.zc + (rnd() * 2 - 1) * END_Z * 0.95;
+      if (viewer && Math.hypot(viewer.x - LANE_X[dir], viewer.z - zz) < 150) return false;
+      for (const o of cars) if (o !== c && !o.hidden && o.dir === dir && Math.abs(o.z - zz) < 40) return false;
+      const n = makeCar(dir, zz, 0, null, false);
+      Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0 * 0.9, hidden: false });
+      return true;
+    }
+    const z = -dir * END_Z;
     let last = null;
     for (const o of cars) if (o !== c && !o.hidden && o.dir === dir && (!last || o.z * dir < last.z * dir)) last = o;
     const far = !viewer || Math.hypot(viewer.x - LANE_X[dir], viewer.z - z) > 150;
@@ -311,7 +323,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
           // blocked by an obstacle (not a light, crosswalk or car): honk once after 4 s
           if (L.reason === 'obstacle' && c.v < 0.2) c.blockedT += h; else { c.blockedT = 0; c.honked = false; }
           if (c.blockedT > 4 && !c.honked) { c.honked = true; c.honk++; c.honkAnim = 1.1; }
-          if (c.dir * c.z > END_Z) { c.hidden = true; c.holdT = 0; c.v = 0; }
+          if (ENDLESS.on ? Math.abs(c.z - ENDLESS.zc) > END_Z : c.dir * c.z > END_Z) { c.hidden = true; c.holdT = 0; c.v = 0; }
           c.speed = c.v;
           c.progress = c.hidden ? 1 : 0.5;
           c.active = !c.hidden;

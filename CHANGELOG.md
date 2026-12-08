@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07: endless street (F1 "Rua infinita")
+
+- New `world/endless.js`: past the hand-built district (|z| > 960 m) Ocean Drive goes on without end in both directions. One-block chunks (110 m, a cross street in the middle) are generated around the viewer from a per-chunk seeded random and recycled from a pool: asphalt with lane markings and zebra crossings, sidewalks, park lawn and promenade, sea wall, sand; the hotel row (varied pastel facades, windows drawn in the shader from the world position) with taller towers behind; palms, street lamps; 90 pedestrians walking the sidewalks and the park (re-placed around you).
+- Turning it on lifts the z ends of the walkable/drivable extent (and the soft tapers), takes the end-of-world barricades away and makes the traffic loop window follow the viewer (cars re-enter anywhere in 920 m around you, out of sight).
+- Pedestrians and the generated hotels are scenery (no collision); the drivable limit on the west is still the hotel line.
+
 ## 2026-12-07: spectator mode (N)
 
 - **N** (on foot) turns on the spectator camera: the character stays put, the camera flies free (WASD, Space up, C down, Shift fast, mouse wheel = speed). **Tab** follows the nearest car (Tab again = next car, Shift+Tab previous): mouse orbits, wheel zooms; **F** back to the free camera; **N** leaves. Cars, traffic and sound (heard from the camera) keep running. Not available while driving.

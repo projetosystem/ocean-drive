@@ -8,7 +8,7 @@
 // cars within CULL of the viewer are drawn; the sim itself is cheap for all of them.
 import * as THREE from 'three';
 import { roadHeight } from './layout.js';
-import { createTrafficSim, createPicker, crossSignalState, END_Z } from './traffic-sim.js';
+import { createTrafficSim, createPicker, crossSignalState, END_Z, ENDLESS } from './traffic-sim.js';
 import { SIGNAL_LIGHTS } from './street.js';
 import { QUALITY } from '../quality.js';
 
@@ -130,7 +130,7 @@ export function buildTraffic(scene, { kit, shot = false, seed = 11 } = {}) {
       if (s.lastRespawn !== c.respawns || !s.inst) bind(s);
       const I = s.inst;
       const d = viewer ? Math.hypot(viewer.x - c.x, viewer.z - c.z) : 0;
-      const vis = !off && !c.hidden && Math.abs(c.z) < END_Z && d < CULL;
+      const vis = !off && !c.hidden && (ENDLESS.on || Math.abs(c.z) < END_Z) && d < CULL;
       I.root.visible = vis;
       for (const q of s.circles) { q.x = c.x; q.z = c.z + q.dz * (c.len / 4.8); q.r = c.hidden || off ? 0 : 0.95; }
       if (c.honk > (s.honks ?? 0)) { s.honks = c.honk; honkQueue.push({ x: c.x, z: c.z, classic: c.classic, id: c.id }); }
@@ -205,7 +205,7 @@ export function buildTraffic(scene, { kit, shot = false, seed = 11 } = {}) {
     },
     // audio: per visible car { id, x, z, v, a, dir, classic, braking }
     audioList() {
-      return off ? [] : sim.cars.filter((c) => !c.hidden && Math.abs(c.z) < END_Z).map((c) => ({ id: c.id, x: c.x, z: c.z, v: c.v, a: c.a, dir: c.dir, classic: c.classic, braking: c.braking }));
+      return off ? [] : sim.cars.filter((c) => !c.hidden && (ENDLESS.on || Math.abs(c.z) < END_Z)).map((c) => ({ id: c.id, x: c.x, z: c.z, v: c.v, a: c.a, dir: c.dir, classic: c.classic, braking: c.braking }));
     },
     honks() { const q = honkQueue.splice(0); return off ? [] : q; },
     // the player takes stopped car c (a modern one): its pose, body and paint, and its seated

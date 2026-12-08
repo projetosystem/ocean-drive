@@ -98,3 +98,16 @@ export function extentBounds(tier = 'high') {
   for (const r of tierOf(tier).rects) { b.x0 = Math.min(b.x0, r.x0); b.x1 = Math.max(b.x1, r.x1); b.z0 = Math.min(b.z0, r.z0); b.z1 = Math.max(b.z1, r.z1); }
   return b;
 }
+
+// Endless street: the Ocean Drive rectangle loses its z ends (and their soft tapers) - or gets them back.
+const ORIG = new Map();
+export function setEndlessExtent(on) {
+  for (const t of Object.values(EXTENT)) {
+    const r = t.rects.find((q) => q.name === 'ocean-drive');
+    if (!r) continue;
+    if (!ORIG.has(r)) ORIG.set(r, { z0: r.z0, z1: r.z1, soft: r.soft });
+    const o = ORIG.get(r);
+    r.z0 = on ? -1e7 : o.z0; r.z1 = on ? 1e7 : o.z1;
+    r.soft = on ? {} : o.soft;
+  }
+}
