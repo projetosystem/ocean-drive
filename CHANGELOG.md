@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11: endless street uses the real hotels
+
+- The endless street no longer draws its own boxy buildings: it repeats the real district. A tile is the hotel run z -292..292 (cross streets at +-79, +-190, +-300), 600 m long; tile 0 is the real world, tiles n are clones of its hotel groups (same models, textures and distance LOD, via lod.js `cloneLod`) moved by 600 n, with a generated ground (same lane markings and crossings), palms, street lamps and the pedestrians. Five tile slots follow the viewer, so the street never ends. The real far hotels (|z| > 300) are hidden while it is on, the tiles fill in for them.
+
 ## 2026-12-07: endless street (F1 "Rua infinita")
 
 - New `world/endless.js`: past the hand-built district (|z| > 960 m) Ocean Drive goes on without end in both directions. One-block chunks (110 m, a cross street in the middle) are generated around the viewer from a per-chunk seeded random and recycled from a pool: asphalt with lane markings and zebra crossings, sidewalks, park lawn and promenade, sea wall, sand; the hotel row (varied pastel facades, windows drawn in the shader from the world position) with taller towers behind; palms, street lamps; 90 pedestrians walking the sidewalks and the park (re-placed around you).

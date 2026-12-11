@@ -29,11 +29,27 @@ export function updateLod(camera) {
   lastZ = z;
   let changed = false;
   for (const it of items) {
-    const d = Math.max(0, it.z0 - z, z - it.z1);
+    const o = it.off ?? 0;
+    const d = Math.max(0, it.z0 + o - z, z - it.z1 - o);
     const v = d < it.r;
     if (it.obj.visible !== v) { it.obj.visible = v; changed = true; }
   }
   for (const fn of hooks) if (fn(camera.position)) changed = true;
   return changed;
 }
+// Endless street: a clone of a registered subtree gets its own items (moved along z with `off`)
+export function cloneLod(orig, clone) {
+  const a = [], b = [];
+  orig.traverse((o) => a.push(o)); clone.traverse((o) => b.push(o));
+  const at = new Map(a.map((o, i) => [o, b[i]]));
+  const mine = [];
+  for (const it of items.slice()) {
+    const c = at.get(it.obj);
+    if (!c) continue;
+    const n = { obj: c, z0: it.z0, z1: it.z1, r: it.r, off: 0 };
+    items.push(n); mine.push(n);
+  }
+  return mine;
+}
+export function invalidateLod() { lastZ = NaN; }
 window.__lod = { items, LOD };

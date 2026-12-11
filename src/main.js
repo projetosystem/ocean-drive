@@ -15,6 +15,7 @@ import { Walker } from './player/walker.js';
 import { EYE_HEIGHT, CURB_HEIGHT, SAND, WET_LINE_X, TOWERS, HOTEL, DISTRICT, setBumps } from './world/layout.js';
 import { createBumps } from './world/bumps.js';
 import { createEndless } from './world/endless.js';
+import { cloneLod, invalidateLod } from './world/lod.js';
 import { setEndlessExtent } from './world/extent.js';
 import { ENDLESS as TRAFFIC_ENDLESS } from './world/traffic-sim.js';
 import { createCarPanel } from './ui/car-panel.js';
@@ -341,7 +342,7 @@ function setLowGfx(on) {
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
 // endless street (F1): the world past the district keeps going, generated around the viewer
-const endless = SHOT ? null : createEndless(scene, { requestShadow });
+const endless = SHOT ? null : createEndless(scene, { requestShadow, hotels, lod: { cloneLod, invalidate: invalidateLod } });
 function setEndless(on) {
   if (!endless || endless.on === on) return;
   setEndlessExtent(on);
@@ -360,7 +361,7 @@ function setEndless(on) {
   endless.setOn(on);
   window.__endlessOn = on;
 }
-window.__setEndless = setEndless;
+window.__setEndless = setEndless; window.__endless = endless;
 window.__car = createCarPanel({ shot: SHOT, pos: () => vehicles?.carSpot?.() ?? camera.position, onSuspension: () => vehicles?.repose?.() });
 // spectator mode (N): free camera / follow a car; the body stays put
 const spectator = createSpectator({

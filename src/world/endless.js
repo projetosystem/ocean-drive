@@ -8,12 +8,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../textures/noise.js';
 import { SIDEWALK_W, PARKING, LANES, SIDEWALK_E, PARK, SAND, CURB_HEIGHT, roadHeight, sandHeight } from './layout.js';
 
-const PERIOD = 110, CZ0 = 80;    // the far cross streets: z = 80 + 110 k
-const START = 960;               // the hand-built world covers |z| < START
-const REACH = 8;                 // chunks drawn each side of the viewer
+// A tile is the hand-built district's repeating run (hotel blocks -292..292, cross streets at z = +-79, +-190,
+// +-300), 600 m long; tile n is that run moved by 600 n. Tile 0 is the real world; the others are clones of
+// its hotels (same models, LOD and all) on top of a generated ground, palms and lamps.
+const PERIOD = 600;
 const HALF = PERIOD / 2;
-const centre = (k) => CZ0 + PERIOD * k;
-const valid = (k) => { const c = centre(k); return c - HALF >= START - 1 || c + HALF <= -(START - 1); };
+const CROSS_AT = [-300, -190, -79, 79, 190, 300];   // cross streets inside a tile (the +-300 ones are shared with the neighbours)
+const SLOTS = 5;
 
 const PASTELS = [0xf2e6c9, 0xf4c9c0, 0xc9e6d6, 0xbfd9ec, 0xf6d8b0, 0xfaf5ea, 0xd9cdea, 0xf0b9a4, 0xa9d6cf, 0xf7e08f].map((h) => new THREE.Color(h));
 const TOWERS = [0xb9b5ad, 0x9fa9b4, 0xc9bfae, 0x8f9aa3, 0xd5cbbd].map((h) => new THREE.Color(h));
@@ -49,6 +50,7 @@ const LIFT = 0.004;
 
 function groundGeometry() {
   const parts = [];
+  // (every strip runs the tile's whole 600 m; the cross streets are added at the end)
   const road = (x) => roadHeight(x) + LIFT;
   parts.push(ribbon(PARKING.x0, LANES.x1, 16, road, 0x3a3b3e));
   const sw = CURB_HEIGHT + LIFT;
@@ -58,10 +60,8 @@ function groundGeometry() {
   parts.push(ribbon(PARK.promenadeX - 1.8, PARK.promenadeX + 1.8, 1, () => sw + 0.002, 0xd6cfc0));
   parts.push(ribbon(SAND.x0 - 0.7, SAND.x0, 1, () => sw + 0.002, 0xb8b2a4));
   parts.push(ribbon(SAND.x0, SAND.x0 + 78, 30, (x) => sandHeight(x) + LIFT, 0xe6d3a8));
-  // west of the hotel sidewalk: the ground behind the hotels, and the cross street in the middle
-  parts.push(ribbon(-140, SIDEWALK_W.x0, 1, () => sw, 0xb9b3a4, -HALF, -9));
-  parts.push(ribbon(-140, SIDEWALK_W.x0, 1, () => sw, 0xb9b3a4, 9, HALF));
-  parts.push(ribbon(-140, SIDEWALK_W.x0, 1, () => sw + 0.002, 0x3a3b3e, -9, 9));
+  // west of the hotel sidewalk: the ground behind the hotels
+  parts.push(ribbon(-140, SIDEWALK_W.x0, 1, () => sw, 0xb9b3a4));
   // the sea wall
   parts.push(box(SAND.x0 - 0.6, SAND.x0 + 0.1, 0.1, 0.68, -HALF, HALF, 0xc9c0ab));
   // lane markings: the double yellow centre line, the dashed edge lines, zebra crossings at the cross street
@@ -70,12 +70,16 @@ function groundGeometry() {
   parts.push(box(LANES.centerX + 0.06, LANES.centerX + 0.16, my, my + 0.002, -HALF, HALF, 0xd9a521));
   for (const ex of [PARKING.x1 - 0.05, LANES.x1 - 0.25]) {
     const ey = roadHeight(ex) + LIFT + 0.002;
-    for (let z = -HALF + 2; z < HALF - 4; z += 9) if (Math.abs(z + 1.5) > 14) parts.push(box(ex - 0.06, ex + 0.06, ey, ey + 0.002, z, z + 3, 0xe8e6df));
+    for (let z = -HALF + 2; z < HALF - 4; z += 9) if (!CROSS_AT.some((c) => Math.abs(z + 1.5 - c) < 14)) parts.push(box(ex - 0.06, ex + 0.06, ey, ey + 0.002, z, z + 3, 0xe8e6df));
   }
-  for (const zc of [-13, 13]) {
-    for (let x = LANES.x0 + 0.4; x < LANES.x1 - 0.2; x += 0.9) {
-      const y = roadHeight(x) + LIFT + 0.002;
-      parts.push(box(x, x + 0.45, y, y + 0.002, zc - 1.8, zc + 1.8, 0xe8e6df));
+  for (const c of CROSS_AT) {
+    // the cross street (west of the hotel sidewalk) and its zebra crossings over Ocean Drive
+    parts.push(ribbon(-140, SIDEWALK_W.x0, 1, () => sw + 0.002, 0x3a3b3e, c - 9, c + 9));
+    for (const zc of [c - 13, c + 13]) {
+      for (let x = LANES.x0 + 0.4; x < LANES.x1 - 0.2; x += 0.9) {
+        const y = roadHeight(x) + LIFT + 0.002;
+        parts.push(box(x, x + 0.45, y, y + 0.002, zc - 1.8, zc + 1.8, 0xe8e6df));
+      }
     }
   }
   return mergeGeometries(parts);
@@ -104,47 +108,7 @@ function lampGeometry() {
   return mergeGeometries([pole, head].map((g) => g.index ? g : g));
 }
 
-// building facade material: windows from the world position (lit and dark panes, shop fronts at the bottom)
-function buildingMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 wp4 = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          wp4 = instanceMatrix * wp4;
-        #endif
-        vWP = (modelMatrix * wp4).xyz;
-        vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN;
-        float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (abs(vWN.y) < 0.5) {
-          bool onX = abs(vWN.x) > 0.5;
-          float u = onX ? vWP.z : vWP.x;
-          float side = onX ? vWP.x : vWP.z;
-          float y = vWP.y - 0.15;
-          float shop = step(y, 3.8);
-          vec2 cw = mix(vec2(3.2, 3.3), vec2(4.8, 3.8), shop);
-          vec2 cell = vec2(u, y) / cw;
-          vec2 f = fract(cell), id = floor(cell);
-          vec2 lo = mix(vec2(0.2, 0.22), vec2(0.08, 0.12), shop), hi = mix(vec2(0.8, 0.8), vec2(0.92, 0.86), shop);
-          float win = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y);
-          float r = h21(id + vec2(0.0, floor(side) * 3.7));
-          vec3 glass = mix(vec3(0.13, 0.18, 0.25), vec3(0.98, 0.82, 0.55), step(0.86, r) * (1.0 - shop));
-          glass = mix(glass, vec3(0.30, 0.22, 0.17), shop * step(0.5, r));
-          diffuseColor.rgb = mix(diffuseColor.rgb, glass, win);
-          // a darker band under every floor
-          diffuseColor.rgb *= 1.0 - 0.07 * step(f.y, 0.1);
-        }`);
-  };
-  return m;
-}
-
-export function createEndless(scene, { requestShadow = () => {} } = {}) {
+export function createEndless(scene, { requestShadow = () => {}, hotels = null, lod = null } = {}) {
   const root = new THREE.Group();
   root.name = 'endless';
   root.visible = false;
@@ -152,74 +116,62 @@ export function createEndless(scene, { requestShadow = () => {} } = {}) {
 
   const groundGeo = groundGeometry();
   const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  const bMat = buildingMaterial();
-  const unit = new THREE.BoxGeometry(1, 1, 1);
-  unit.deleteAttribute('uv');
   const { trunk, crown } = palmGeometries();
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2e, roughness: 0.9, side: THREE.DoubleSide });
   const lamp = lampGeometry();
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.6, metalness: 0.4 });
 
-  const MAXB = 70, MAXP = 24, MAXL = 14;
+  const MAXP = 110, MAXL = 50;
   const pool = [];
+  // the hotel blocks that repeat: the real hotel groups centred inside the tile (z -300 .. 300)
+  let hotelSrc = null;
+  const sources = () => {
+    if (hotelSrc) return hotelSrc;
+    hotelSrc = [];
+    const B = new THREE.Box3();
+    for (const c of hotels?.children ?? []) {
+      B.makeEmpty(); B.setFromObject(c);
+      if (!isFinite(B.min.z)) continue;
+      const mid = (B.min.z + B.max.z) / 2;
+      if (Math.abs(mid) < 300) hotelSrc.push(c);
+    }
+    return hotelSrc;
+  };
   const mk = () => {
     const g = new THREE.Group();
-    const ground = new THREE.Mesh(groundGeo, groundMat); ground.receiveShadow = true;
-    const b = new THREE.InstancedMesh(unit, bMat, MAXB); b.castShadow = b.receiveShadow = true; b.frustumCulled = false;
-    b.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const ground = new THREE.Mesh(groundGeo, groundMat); ground.receiveShadow = true; ground.frustumCulled = false;
     const t = new THREE.InstancedMesh(trunk, trunkMat, MAXP); t.castShadow = true; t.frustumCulled = false;
     const c = new THREE.InstancedMesh(crown, crownMat, MAXP); c.castShadow = true; c.frustumCulled = false;
     const l = new THREE.InstancedMesh(lamp, lampMat, MAXL); l.frustumCulled = false;
-    g.add(ground, b, t, c, l);
-    g.userData = { k: null, ground, b, t, c, l };
+    g.add(ground, t, c, l);
+    const lodItems = [];
+    for (const src of sources()) {
+      const cl = src.clone(true);
+      cl.visible = true;
+      g.add(cl);
+      if (lod) lodItems.push(...lod.cloneLod(src, cl));
+    }
+    g.userData = { n: null, lodItems, t, c, l };
     root.add(g);
     return g;
   };
-  for (let i = 0; i < REACH * 2 + 1; i++) pool.push(mk());
 
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-  const YAXIS = new THREE.Vector3(0, 1, 0);
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+  const YAXIS = new THREE.Vector3(0, 1, 0), ZAXIS = new THREE.Vector3(0, 0, 1);
 
-  function fill(g, k) {
-    const U = g.userData, z0 = centre(k), r = mulberry32(k * 7919 + 13);
-    U.k = k;
-    g.position.set(0, 0, z0);
-    // buildings (instance matrices are chunk-local: x, z about the chunk centre)
-    let nb = 0;
-    const put = (cx, cy, cz, sx, sy, sz, col) => {
-      if (nb >= MAXB) return;
-      _p.set(cx, cy, cz); _s.set(sx, sy, sz); _q.identity();
-      _m.compose(_p, _q, _s);
-      U.b.setMatrixAt(nb, _m); U.b.setColorAt(nb, col);
-      nb++;
-    };
-    for (const [za, zb] of [[-HALF + 1.5, -10.5], [10.5, HALF - 1.5]]) {
-      let z = za;
-      while (zb - z > 8) {
-        let w = 15 + r() * 15;
-        if (zb - z - w < 12) w = zb - z;
-        const d = 18 + r() * 12, setback = r() * 2.5, h = r() < 0.72 ? 9 + r() * 10 : 22 + r() * 30;
-        const front = -31 - setback;
-        const col = PASTELS[Math.floor(r() * PASTELS.length)];
-        put(front - d / 2, 0.15 + h / 2, z + w / 2, d, h, w - 0.8, col);
-        // a roof box now and then
-        if (r() < 0.5) put(front - d / 2, 0.15 + h + 0.9, z + w / 2, d * 0.4, 1.8, w * 0.4, TOWERS[Math.floor(r() * TOWERS.length)]);
-        z += w;
-      }
-      // a taller block behind the row
-      const bw = 24 + r() * 20, bh = 38 + r() * 55;
-      put(-72 - r() * 14, 0.15 + bh / 2, (za + zb) / 2 + (r() - 0.5) * 8, 22 + r() * 8, bh, bw, TOWERS[Math.floor(r() * TOWERS.length)]);
-    }
-    U.b.count = nb;
-    U.b.instanceMatrix.needsUpdate = true;
-    if (U.b.instanceColor) U.b.instanceColor.needsUpdate = true;
-    // palms along the park (two rows) and the hotel sidewalk, street lamps along both sidewalks
+  function fill(g, n) {
+    const U = g.userData, r = mulberry32(n * 7919 + 13);
+    U.n = n;
+    g.position.set(0, 0, PERIOD * n);
+    for (const it of U.lodItems) it.off = PERIOD * n;
+    // palms along the park (two rows), street lamps along both sidewalks (tile-local z)
     let np = 0, nl = 0;
+    const nearCross = (z, d = 14) => CROSS_AT.some((c) => Math.abs(z - c) < d);
     const palm = (x, z, hh) => {
       if (np >= MAXP) return;
       const lean = (r() - 0.5) * 0.15;
-      _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), lean);
+      _q.setFromAxisAngle(ZAXIS, lean);
       _p.set(x, CURB_HEIGHT, z); _s.set(1, hh, 1);
       _m.compose(_p, _q, _s); U.t.setMatrixAt(np, _m);
       _p.set(x - Math.sin(lean) * hh, CURB_HEIGHT + hh * Math.cos(lean), z);
@@ -228,16 +180,19 @@ export function createEndless(scene, { requestShadow = () => {} } = {}) {
       np++;
     };
     for (let z = -HALF + 6; z < HALF; z += 13.75) {
-      if (Math.abs(z) > 14) palm(-6.5, z + r() * 2, 7 + r() * 4);
-      if (Math.abs(z) > 14 && r() < 0.8) palm(5.5 + r(), z + 6 + r() * 2, 6 + r() * 4);
+      if (nearCross(z)) continue;
+      palm(-6.5, z + r() * 2, 7 + r() * 4);
+      if (r() < 0.8) palm(5.5 + r(), z + 6 + r() * 2, 6 + r() * 4);
     }
     for (let z = -HALF + 8; z < HALF; z += 27.5) {
-      if (Math.abs(z) < 16 || nl >= MAXL - 1) continue;
+      if (nearCross(z, 16) || nl >= MAXL - 1) continue;
       _q.setFromAxisAngle(YAXIS, Math.PI);
       _p.set(SIDEWALK_E.x0 + 0.6, CURB_HEIGHT, z); _s.set(1, 1, 1);
       _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m);
-      _q.identity();
-      _p.set(SIDEWALK_W.x1 - 0.6, CURB_HEIGHT, z + 13); _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m);
+      if (!nearCross(z + 13, 16)) {
+        _q.identity();
+        _p.set(SIDEWALK_W.x1 - 0.6, CURB_HEIGHT, z + 13); _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m);
+      }
     }
     U.t.count = U.c.count = np; U.l.count = nl;
     U.t.instanceMatrix.needsUpdate = U.c.instanceMatrix.needsUpdate = U.l.instanceMatrix.needsUpdate = true;
@@ -277,10 +232,10 @@ export function createEndless(scene, { requestShadow = () => {} } = {}) {
       const p = peds[i];
       p.z += p.dir * p.v * dt; p.ph += p.v * dt * 4.2;
       // out of range, or inside the hand-built world (its own crowd lives there): re-place near the viewer
-      if (Math.abs(p.z - camZ) > 260 || Math.abs(p.z) < 420) {
+      if (Math.abs(p.z - camZ) > 260 || Math.abs(p.z) < 320) {
         const side = Math.random() < 0.5 ? -1 : 1;
         p.z = camZ + (Math.random() * 2 - 1) * 240;
-        if (Math.abs(p.z) < 420) { p.z = 1e6; }
+        if (Math.abs(p.z) < 320) { p.z = 1e6; }
         p.dir = side;
       }
       const hidden = p.z > 1e5;
@@ -307,30 +262,49 @@ export function createEndless(scene, { requestShadow = () => {} } = {}) {
     for (const m of Object.values(parts)) m.instanceMatrix.needsUpdate = true;
   }
 
+  // the real hotels past the district's own (|z| > 300) are replaced by the tiles' clones while this is on
+  const realFar = [];
+  function realFarHotels(hide) {
+    if (!hotels) return;
+    if (!realFar.length) {
+      const B = new THREE.Box3();
+      for (const c of hotels.children) {
+        B.makeEmpty(); B.setFromObject(c);
+        if (isFinite(B.min.z) && Math.abs((B.min.z + B.max.z) / 2) >= 300) realFar.push(c);
+      }
+    }
+    for (const c of realFar) c.visible = !hide;
+  }
+
   let on = false, lastK = NaN;
   return {
     get on() { return on; },
+    get pool() { return pool; },
     setOn(v) {
       on = !!v; root.visible = on; lastK = NaN;
-      if (!on) for (const g of pool) g.userData.k = null;
+      if (on && !pool.length) for (let i = 0; i < SLOTS; i++) pool.push(mk());
+      if (!on) for (const g of pool) g.userData.n = null;
+      realFarHotels(on);
+      lod?.invalidate();
       requestShadow();
     },
-    // viewer z (m): keep the pool on the chunks around it
+    // viewer z (m): keep the tile slots on the tiles around it
     update(dt, z) {
       if (!on) return;
-      const kc = Math.round((z - CZ0) / PERIOD);
+      const kc = Math.round(z / PERIOD);
       if (kc !== lastK) {
         lastK = kc;
         const want = [];
-        for (let k = kc - REACH; k <= kc + REACH; k++) if (valid(k)) want.push(k);
-        const have = new Map(pool.filter((g) => g.userData.k !== null && want.includes(g.userData.k)).map((g) => [g.userData.k, g]));
-        const free = pool.filter((g) => !have.has(g.userData.k) || g.userData.k === null);
+        for (let n = kc - 2; n <= kc + 2; n++) if (n !== 0) want.push(n);
+        const have = new Map(pool.filter((g) => want.includes(g.userData.n)).map((g) => [g.userData.n, g]));
+        const free = pool.filter((g) => !have.has(g.userData.n));
         for (const g of pool) g.visible = false;
-        for (const k of want) {
-          let g = have.get(k);
-          if (!g) { g = free.pop(); if (!g) continue; fill(g, k); }
+        for (const n of want) {
+          let g = have.get(n);
+          if (!g) { g = free.pop(); if (!g) continue; fill(g, n); }
           g.visible = true;
         }
+        lod?.invalidate();
         requestShadow();
       }
       updatePeds(dt, z);
