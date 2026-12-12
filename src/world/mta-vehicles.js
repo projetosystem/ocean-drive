@@ -436,3 +436,19 @@ export function createMtaFleet(scene, fleet, { env, seat, near = 62 }) {
 }
 const LENGTH = { hatch: 4.2, sedan: 4.8, wagon: 4.86, coupe: 5.05, crossover: 4.45, suv: 4.72, pickup: 5.36 };
 const lengthOf = (kind) => LENGTH[kind] ?? 4.8;
+
+// a still, parked instance of one of the game's own models (null until its file has loaded)
+const PARK_KINDS = Object.keys(FLEET_POOL);
+const PARK_PAINTS = [0xb9bcbf, 0xe4e4e0, 0x1c1d1f, 0x1f2c44, 0x4a4d52, 0x8a1e1e, 0xb8a98a, 0xa6a9ac, 0x2e3033, 0xc9a227, 0x2f6b4f];
+export function preloadParked() { for (const k of PARK_KINDS) for (const n of FLEET_POOL[k]) loadMta(n); }
+export function makeParkedCar(rnd, env = null) {
+  const kind = PARK_KINDS[Math.floor(rnd() * PARK_KINDS.length)];
+  const pool = FLEET_POOL[kind];
+  const name = pool[Math.floor(rnd() * pool.length)];
+  const gltf = loaded.get(name);
+  if (!gltf) { loadMta(name); return null; }
+  const color = PARK_PAINTS[Math.floor(rnd() * PARK_PAINTS.length)];
+  const I = instantiate(gltf, { color, length: lengthOf(kind), env });
+  I.name = name;
+  return I;
+}

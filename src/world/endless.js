@@ -5,7 +5,7 @@
 // behind it, palms, street lamps, plus pedestrians walking the sidewalks and the park.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { parkedFleet } from './car.js';
+import { makeParkedCar, preloadParked } from './mta-vehicles.js';
 import { createPerson } from './mixamo.js';
 import { outfit } from './crowd.js';
 import { mulberry32 } from '../textures/noise.js';
@@ -146,7 +146,7 @@ function lampGeometry() {
   return mergeGeometries([pole, head].map((g) => g.index ? g : g));
 }
 
-export function createEndless(scene, { requestShadow = () => {}, hotels = null, lod = null, people = null } = {}) {
+export function createEndless(scene, { requestShadow = () => {}, hotels = null, lod = null, people = null, colliders = [] } = {}) {
   const root = new THREE.Group();
   root.name = 'endless';
   root.visible = false;
@@ -167,12 +167,12 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
   const sources = () => {
     if (hotelSrc) return hotelSrc;
     hotelSrc = [];
-    const B = new THREE.Box3();
-    for (const c of hotels?.children ?? []) {
-      B.makeEmpty(); B.setFromObject(c);
+    // children come as (base, detail) pairs per block: decide by the base's centre, for both
+    const B = new THREE.Box3(), kids = hotels?.children ?? [];
+    for (let i = 0; i + 1 < kids.length; i += 2) {
+      B.makeEmpty(); B.setFromObject(kids[i]);
       if (!isFinite(B.min.z)) continue;
-      const mid = (B.min.z + B.max.z) / 2;
-      if (Math.abs(mid) < 300) hotelSrc.push(c);
+      if (Math.abs((B.min.z + B.max.z) / 2) < 300) hotelSrc.push(kids[i], kids[i + 1]);
     }
     return hotelSrc;
   };
@@ -183,8 +183,6 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
     const c = new THREE.InstancedMesh(crown, crownMat, MAXP); c.castShadow = true; c.frustumCulled = false;
     const l = new THREE.InstancedMesh(lamp, lampMat, MAXL); l.frustumCulled = false;
     g.add(ground, t, c, l);
-    // cars parked along the kerb (the game's own parked-fleet builder, one row per tile slot)
-    try { parkedFleet(scene, [], { z0: -HALF + 14, z1: HALF - 14, seed: 5100 + pool.length * 131, parent: g, clip: true }); } catch (e) { console.warn('endless parked cars', e); }
     const lodItems = [];
     for (const src of sources()) {
       const cl = src.clone(true);
@@ -192,10 +190,36 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
       g.add(cl);
       if (lod) lodItems.push(...lod.cloneLod(src, cl));
     }
-    g.userData = { n: null, lodItems, t, c, l };
+    g.userData = { n: null, lodItems, t, c, l, col: [], parked: false, pr: mulberry32(900 + pool.length * 31) };
     root.add(g);
     return g;
   };
+
+  // parked cars: the game's own models along the kerb of each tile slot (they need their files loaded, so retried)
+  function ensureParked(g) {
+    const U = g.userData;
+    if (U.parked) return;
+    const r = U.pr;
+    let missing = false;
+    const spots = U.spots ?? (U.spots = (() => {
+      const out = [];
+      for (let z = -HALF + 20; z < HALF - 20; z += 15) if (r() < 0.4 && !CROSS_AT.some((c) => Math.abs(z - c) < 17)) out.push(z + (r() - 0.5) * 4);
+      return out;
+    })());
+    U.cars = U.cars ?? [];
+    while (U.cars.length < spots.length) {
+      const I = makeParkedCar(r, scene.environment);
+      if (!I) { missing = true; break; }
+      const z = spots[U.cars.length], x = -22.75 + (r() - 0.5) * 0.3;
+      I.root.position.set(x, roadHeight(x), z - (I.zc ?? 0));
+      I.root.rotation.y = (r() - 0.5) * 0.06;
+      I.root.visible = !carsOff;
+      g.add(I.root);
+      U.cars.push(I);
+      U.col.push({ x, z: z - 1.3, r: 1.0, car: true }, { x, z: z + 1.3, r: 1.0, car: true });
+    }
+    U.parked = !missing;
+  }
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   const YAXIS = new THREE.Vector3(0, 1, 0), ZAXIS = new THREE.Vector3(0, 0, 1);
@@ -207,6 +231,7 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
     for (const it of U.lodItems) it.off = PERIOD * n;
     // palms along the park (two rows), street lamps along both sidewalks (tile-local z)
     let np = 0, nl = 0;
+    U.col.length = 0;
     const nearCross = (z, d = 14) => CROSS_AT.some((c) => Math.abs(z - c) < d);
     const palm = (x, z, hh) => {
       if (np >= MAXP) return;
@@ -218,6 +243,7 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
       _q.setFromAxisAngle(YAXIS, r() * 6.28); _s.set(1, 1, 1);
       _m.compose(_p, _q, _s); U.c.setMatrixAt(np, _m);
       np++;
+      U.col.push({ x, z, r: 0.35 });
     };
     for (let z = -HALF + 6; z < HALF; z += 13.75) {
       if (nearCross(z)) continue;
@@ -228,10 +254,10 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
       if (nearCross(z, 16) || nl >= MAXL - 1) continue;
       _q.setFromAxisAngle(YAXIS, Math.PI);
       _p.set(SIDEWALK_E.x0 + 0.6, CURB_HEIGHT, z); _s.set(1, 1, 1);
-      _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m);
+      _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m); U.col.push({ x: SIDEWALK_E.x0 + 0.6, z, r: 0.25 });
       if (!nearCross(z + 13, 16)) {
         _q.identity();
-        _p.set(SIDEWALK_W.x1 - 0.6, CURB_HEIGHT, z + 13); _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m);
+        _p.set(SIDEWALK_W.x1 - 0.6, CURB_HEIGHT, z + 13); _m.compose(_p, _q, _s); U.l.setMatrixAt(nl++, _m); U.col.push({ x: SIDEWALK_W.x1 - 0.6, z: z + 13, r: 0.25 });
       }
     }
     U.t.count = U.c.count = np; U.l.count = nl;
@@ -270,6 +296,8 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
     updateSkinned(dt, camZ);
     if (!N) return;
     const { parts, peds } = P;
+    for (const m of Object.values(parts)) m.visible = !npcOff;
+    if (npcOff) return;
     for (let i = 0; i < N; i++) {
       const p = peds[i];
       p.z += p.dir * p.v * dt; p.ph += p.v * dt * 4.2;
@@ -324,9 +352,10 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
       SK.push({ P, a, cs: P.speedOf(a.getClip().name) || 1.3, x: lanes[i % lanes.length] + (_rnd() - 0.5) * 0.8, z: 1e6, dir: _rnd() < 0.5 ? 1 : -1, v: 1.0 + _rnd() * 0.5, fr: i });
     }
   }
-  let skFrame = 0;
+  let skFrame = 0, npcOff = false, carsOff = false;
   function updateSkinned(dt, camZ) {
     if (!SK.length) return;
+    if (npcOff) { for (const p of SK) if (p.P.visible) p.P.setVisible(false); return; }
     skFrame++;
     for (const p of SK) {
       p.z += p.dir * p.v * dt;
@@ -356,30 +385,53 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
   function realFarHotels(hide) {
     if (!hotels) return;
     if (!realFar.length) {
-      const B = new THREE.Box3();
-      for (const c of hotels.children) {
-        B.makeEmpty(); B.setFromObject(c);
-        if (isFinite(B.min.z) && Math.abs((B.min.z + B.max.z) / 2) >= 300) realFar.push(c);
+      const B = new THREE.Box3(), kids = hotels.children;
+      for (let i = 0; i + 1 < kids.length; i += 2) {
+        B.makeEmpty(); B.setFromObject(kids[i]);
+        if (isFinite(B.min.z) && Math.abs((B.min.z + B.max.z) / 2) >= 300) realFar.push(kids[i], kids[i + 1]);
       }
     }
     for (const c of realFar) c.visible = !hide;
   }
 
-  let on = false, lastK = NaN;
+  // live circle colliders (palms, lamps, parked cars) for the tiles near the viewer
+  function refreshColliders(c) {
+    let k = 0;
+    for (const g of pool) {
+      if (!g.visible || g.userData.n == null) continue;
+      const off = PERIOD * g.userData.n;
+      if (Math.abs(off - c.z) > PERIOD) continue;
+      for (const q of g.userData.col) {
+        if (q.car && carsOff) continue;
+        const wz = q.z + off;
+        if (Math.abs(wz - c.z) > 45 || (c.x !== undefined && Math.abs(q.x - c.x) > 45)) continue;
+        if (k >= colliders.length) break;
+        const o = colliders[k++]; o.x = q.x; o.z = wz; o.r = q.r;
+      }
+    }
+    for (; k < colliders.length; k++) colliders[k].r = 0;
+  }
+
+  let on = false, lastK = NaN, skTick = 0;
   return {
     get on() { return on; },
     get pool() { return pool; },
+    setNpcsHidden(h) { npcOff = !!h; },
+    setCarsHidden(h) {
+      carsOff = !!h;
+      for (const g of pool) for (const I of g.userData.cars ?? []) I.root.visible = !carsOff;
+    },
     setOn(v) {
       on = !!v; root.visible = on; lastK = NaN;
-      if (on) makeSkinned();
+      if (on) { makeSkinned(); preloadParked(); }
       if (on && !pool.length) for (let i = 0; i < SLOTS; i++) pool.push(mk());
-      if (!on) for (const g of pool) g.userData.n = null;
+      if (!on) { for (const g of pool) g.userData.n = null; for (const q of colliders) q.r = 0; }
       realFarHotels(on);
       lod?.invalidate();
       requestShadow();
     },
     // viewer z (m): keep the tile slots on the tiles around it
-    update(dt, z) {
+    update(dt, z, camPos = null) {
       if (!on) return;
       const kc = Math.round(z / PERIOD);
       if (kc !== lastK) {
@@ -397,7 +449,9 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
         lod?.invalidate();
         requestShadow();
       }
+      if ((skTick++ & 15) === 0) for (const g of pool) if (g.visible) ensureParked(g);
       updatePeds(dt, z);
+      refreshColliders(camPos ?? { x: 0, z });
     },
   };
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Rua infinita: modelos do jogo parados, colisão, NPCs e prédios
+- Carros parados usam os modelos do jogo (MTA) em vez dos genéricos.
+- Trânsito nas 2 vias, todos no mesmo sentido.
+- Colisão para palmeiras, postes e carros parados da rua infinita.
+- "Tirar os NPCs" e "Tirar os carros" do F1 valem também na rua infinita.
+- Corrigido: prédios com só as janelas flutuando (par base/detalhe separado na emenda dos blocos).
+
 ## Rua infinita: personagens do jogo, prédios nos vazios, mão única e carros parados
 - Pedestres da rua infinita usam os personagens Mixamo do jogo (mesmas roupas e animação de caminhada).
 - Prédios preenchem as ruas laterais e o fundo dos quarteirões (fim dos vazios).

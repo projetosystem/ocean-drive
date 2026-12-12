@@ -103,10 +103,10 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   // so it closes up to a few car lengths and stays there (with a desired speed only just over
   // the leader's, the model's following gap stretches to five or more)
   const desired = (lead = null) => (lead ? 29 + rnd() : 21 + rnd() * 4) / 3.6;
-  function makeCar(dir, z, v, prev = null, follow = false) {
+  function makeCar(dir, z, v, prev = null, follow = false, lane = dir) {
     const m = pickModel(rnd, prev);
     return {
-      id: ++ids, dir, z, x: LANE_X[dir], v, v0: desired(follow ? prev : null), a: 0, len: m.len, model: m.model, classic: !!m.classic, color: m.color,
+      id: ++ids, dir, lane, z, x: LANE_X[lane], v, v0: desired(follow ? prev : null), a: 0, len: m.len, model: m.model, classic: !!m.classic, color: m.color,
       braking: false, brakeT: 0, reason: null, blockedT: 0, stunT: 0, honk: 0, honked: false, holdT: 0, hidden: false, respawns: 0,
       xOff: 0, xRate: 0, pass: null, startleT: 0, honkAnim: 0,
       // (people.js / audio compatibility: the old audio car's fields)
@@ -143,7 +143,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
     const front = c.z + c.dir * c.len / 2;
     const ahead = (z) => (z - front) * c.dir;   // distance of a point ahead of the front
     for (const o of cars) {
-      if (o === c || o.dir !== c.dir || o.hidden) continue;
+      if (o === c || o.dir !== c.dir || o.lane !== c.lane || o.hidden) continue;
       const d = ahead(o.z - o.dir * o.len / 2);
       if (d > -0.5 && d < gap && (o.z - c.z) * c.dir > 0) { gap = d; vl = o.v; s0 = IDM.s0; reason = 'car'; }
     }
@@ -197,25 +197,26 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   // once it has swung far enough out to clear them
   function passing(c, o) {
     const p = c.pass, r = o.r ?? 0.3;
-    if (Math.abs(o.x - LANE_X[c.dir]) > LANE_HALF + r + 0.9 || Math.abs(o.z - p.z) > 10) return false;
+    if (Math.abs(o.x - LANE_X[c.lane]) > LANE_HALF + r + 0.9 || Math.abs(o.z - p.z) > 10) return false;
     return Math.abs(o.x - c.x) > LANE_HALF + r - 0.05;
   }
   // the lateral offset wanted: round an obstacle that only partly blocks the lane (a swerve
   // of up to SWERVE), or out into the other lane while passing
   function swerveTarget(c, obstacles) {
-    if (c.pass) return LANE_X[-c.dir] - LANE_X[c.dir];
+    if (c.pass) return LANE_X[-c.lane] - LANE_X[c.lane];
     let best = 0;
     const front = c.z + c.dir * c.len / 2, back = c.z - c.dir * c.len / 2;
     for (const o of obstacles) {
       // (held until the tail is past it)
       if ((o.z - back) * c.dir < -(o.r ?? 0.3) - 0.5 || (o.z - front) * c.dir > 30 || Math.hypot(o.vx ?? 0, o.vz ?? 0) > 1) continue;
-      const dx = o.x - LANE_X[c.dir], need = LANE_HALF + (o.r ?? 0.3) + 0.25 - Math.abs(dx);
+      const dx = o.x - LANE_X[c.lane], need = LANE_HALF + (o.r ?? 0.3) + 0.25 - Math.abs(dx);
       if (need > 0 && need <= SWERVE && need > Math.abs(best)) best = -Math.sign(dx || 1) * need;
     }
     return best;
   }
   // may c start passing the static obstacle o? The other lane clear 60 m both ways
   function canPass(c, o) {
+    if (ENDLESS.on) return false;
     for (const q of cars) if (q !== c && !q.hidden && q.dir !== c.dir && Math.abs(q.z - o.z) < 60) return false;
     for (const q of cars) if (q !== c && !q.hidden && q.pass && Math.abs(q.z - o.z) < 20) return false;
     return true;
@@ -233,13 +234,14 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   // re-entry at a loop end: the other lane, out of sight, once the lane's next gap has opened
   // behind the last car in (a new model and colour, unlike the car it follows)
   function tryRespawn(c, viewer) {
-    const dir = ENDLESS.on ? 1 : -c.dir;   // endless street: one-way, everyone southbound
+    const dir = ENDLESS.on ? 1 : -c.dir;   // endless street: one-way, everyone southbound, in either lane
     if (ENDLESS.on) {
+      const lane = rnd() < 0.5 ? 1 : -1;
       // anywhere in the window around the viewer, out of sight (150 m) and clear of the other cars in the lane
       const zz = ENDLESS.zc + (rnd() * 2 - 1) * END_Z * 0.95;
-      if (viewer && Math.hypot(viewer.x - LANE_X[dir], viewer.z - zz) < 150) return false;
-      for (const o of cars) if (o !== c && !o.hidden && o.dir === dir && Math.abs(o.z - zz) < 40) return false;
-      const n = makeCar(dir, zz, 0, null, false);
+      if (viewer && Math.hypot(viewer.x - LANE_X[lane], viewer.z - zz) < 150) return false;
+      for (const o of cars) if (o !== c && !o.hidden && o.lane === lane && Math.abs(o.z - zz) < 40) return false;
+      const n = makeCar(dir, zz, 0, null, false, lane);
       Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0 * 0.9, hidden: false });
       return true;
     }
@@ -268,7 +270,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
       const n = dt > 0.034 ? 2 : 1, h = dt / n;
       for (let k = 0; k < n; k++) {
         for (const c of cars) {
-          if (ENDLESS.on && c.dir < 0 && !c.hidden) c.hidden = true;   // (northbound cars re-enter southbound)
+          if (!c.hidden && (ENDLESS.on ? c.dir < 0 : c.lane !== c.dir)) c.hidden = true;   // (re-enter in the mode's own lanes)
           if (c.hidden) { c.holdT += h; if (tryRespawn(c, viewer)) c.holdT = 0; continue; }
           // bumped by the player: stopped, hazards on, for stunT seconds
           if (c.stunT > 0) {
@@ -296,7 +298,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
           if (c.pass) {
             const p = c.pass;
             p.t += h;
-            for (const o of obstacles) if (Math.abs(o.x - LANE_X[c.dir]) < LANE_HALF + (o.r ?? 0.3) + 0.9 && Math.abs(o.z - p.z) < 10 && (o.z - p.far) * c.dir > 0) p.far = o.z;
+            for (const o of obstacles) if (Math.abs(o.x - LANE_X[c.lane]) < LANE_HALF + (o.r ?? 0.3) + 0.9 && Math.abs(o.z - p.z) < 10 && (o.z - p.far) * c.dir > 0) p.far = o.z;
             if ((c.z - c.dir * c.len / 2 - p.far) * c.dir > 3.5 || p.t > 30) c.pass = null;
           }
           const want = swerveTarget(c, obstacles);
@@ -304,7 +306,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
           const dx = Math.max(-rate, Math.min(rate, want - c.xOff));
           c.xOff += dx;
           c.xRate = dx / h;
-          c.x = LANE_X[c.dir] + c.xOff;
+          c.x = LANE_X[c.lane] + c.xOff;
           let acc = idm(c, L);
           acc = Math.max(-7, Math.min(IDM.a, acc));
           c.v = Math.max(0, c.v + acc * h);

@@ -200,6 +200,8 @@ const dynProps = OPEN_WORLD && !SHOT ? (() => {
   return createDynProps(scene, { kinds, items: [...KNOCKABLES, ...edgeProps(QUALITY.tier)], groundAt: (x, z) => beach.groundAt(x, z), requestShadow });
 })() : null;
 if (dynProps) walkWorld.circles.push(...dynProps.colliders);
+const endlessCircles = Array.from({ length: 160 }, () => ({ x: 0, z: 0, r: 0 }));   // palms / lamps / parked cars of the endless street
+walkWorld.circles.push(...endlessCircles);
 window.__props = dynProps;
 const controls = new Walker(camera, renderer.domElement, walkWorld);
 // first frame: hotel sidewalk, looking up the row of sunlit fronts
@@ -257,8 +259,8 @@ const vehicles = createVehicles(scene, {
     if (fromTp && footCam) { footCam.snap(); footCam.blendFrom(camera, 0.8); }
   },
   walker: controls, camera, beach, audio, renderer, shot: SHOT && !params.has('vehicles'),   // ?shot=1&vehicles: show them for close-ups
-  staticBoxes: walkWorld.boxes, staticCircles: walkWorld.circles.filter((c) => !people.colliders.includes(c) && !exitDrivers.colliders.includes(c) && !traffic.colliders.includes(c) && !c.knock),
-  dynamicCircles: [...people.colliders, ...traffic.colliders, ...exitDrivers.colliders, ...(dynProps?.colliders ?? [])],
+  staticBoxes: walkWorld.boxes, staticCircles: walkWorld.circles.filter((c) => !people.colliders.includes(c) && !exitDrivers.colliders.includes(c) && !traffic.colliders.includes(c) && !endlessCircles.includes(c) && !c.knock),
+  dynamicCircles: [...endlessCircles, ...people.colliders, ...traffic.colliders, ...exitDrivers.colliders, ...(dynProps?.colliders ?? [])],
   props: dynProps,
   onDriverOut: (info, car, door, face) => exitDrivers.start(info, car, door, face),
   requestShadow,
@@ -342,7 +344,7 @@ function setLowGfx(on) {
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
 // endless street (F1): the world past the district keeps going, generated around the viewer
-const endless = SHOT ? null : createEndless(scene, { requestShadow, hotels, people: peopleAssets, lod: { cloneLod, invalidate: invalidateLod } });
+const endless = SHOT ? null : createEndless(scene, { requestShadow, hotels, people: peopleAssets, colliders: endlessCircles, lod: { cloneLod, invalidate: invalidateLod } });
 function setEndless(on) {
   if (!endless || endless.on === on) return;
   setEndlessExtent(on);
@@ -393,8 +395,8 @@ window.__f1 = createF1Panel({
     spawn: (kind, mta) => vehicles.spawn?.(kind, mta),
     despawn: () => vehicles.despawn?.(),
     audio: (cat, on) => { audio.setCategoryMuted?.(cat, on); if (cat === 'radio') musicPanel?.setMuted(on); },
-    cars: (hide) => { traffic.setOff?.(hide); vehicles.setFleetHidden?.(hide); cars.setParkedHidden?.(hide); },
-    npcs: (hide) => people?.setHidden?.(hide),
+    cars: (hide) => { endless?.setCarsHidden(hide); traffic.setOff?.(hide); vehicles.setFleetHidden?.(hide); cars.setParkedHidden?.(hide); },
+    npcs: (hide) => { endless?.setNpcsHidden(hide); people?.setHidden?.(hide); },
     low: setLowGfx,
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
     endless: (on) => { setEndless(on); try { localStorage.setItem('od.endless', on ? '1' : '0'); } catch { /* private window */ } },
@@ -721,7 +723,7 @@ function frame(t) {
     avatar?.update(dt, { body: !riding && !spectator.active && (footView.mode === 'tp' || footCam.blending), camera, riding, mounting: vehicles.mounting });
     prof('avatar');
     spectator.update(dt);
-    if (endless?.on) { TRAFFIC_ENDLESS.zc = camera.position.z; endless.update(dt, camera.position.z); }
+    if (endless?.on) { TRAFFIC_ENDLESS.zc = camera.position.z; endless.update(dt, camera.position.z, camera.position); }
     director?.update(dt);   // CAPTURE: the autopilot's keys and the cinematic camera
   }
   if (!SHOT) {
