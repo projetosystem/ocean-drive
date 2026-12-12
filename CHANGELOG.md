@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11: endless street on by default
+
+- The street no longer ends in barricades and an invisible wall: the endless street is now on at start (F1 "Rua infinita" turns it off; the choice is remembered in the browser).
+
 ## 2026-12-11: endless street uses the real hotels
 
 - The endless street no longer draws its own boxy buildings: it repeats the real district. A tile is the hotel run z -292..292 (cross streets at +-79, +-190, +-300), 600 m long; tile 0 is the real world, tiles n are clones of its hotel groups (same models, textures and distance LOD, via lod.js `cloneLod`) moved by 600 n, with a generated ground (same lane markings and crossings), palms, street lamps and the pedestrians. Five tile slots follow the viewer, so the street never ends. The real far hotels (|z| > 300) are hidden while it is on, the tiles fill in for them.

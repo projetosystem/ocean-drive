@@ -67,7 +67,7 @@ export function createF1Panel({ hud, bodies, hooks = {}, shot = false }) {
     $('f1player').value = st.player;
     $('f1npc').value = st.npc;
     $('f1fps').checked = st.fps;
-    $('f1nocars').checked = st.noCars; $('f1nonpc').checked = st.noNpcs; $('f1nobump').checked = st.noBumps; $('f1low').checked = st.low;
+    $('f1nocars').checked = st.noCars; $('f1nonpc').checked = st.noNpcs; $('f1nobump').checked = st.noBumps; $('f1endless').checked = !!window.__endlessOn; $('f1low').checked = st.low;
   };
   // the cars that can be spawned: every MTA body of the fleet pool, with its body kind
   const spawnable = [];

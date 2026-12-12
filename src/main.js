@@ -362,6 +362,12 @@ function setEndless(on) {
   window.__endlessOn = on;
 }
 window.__setEndless = setEndless; window.__endless = endless;
+// on by default (no wall at the ends of the street); F1 turns it off, and the choice is remembered
+{
+  let want = true;
+  try { want = localStorage.getItem('od.endless') !== '0'; } catch { /* default */ }
+  if (want) setEndless(true);
+}
 window.__car = createCarPanel({ shot: SHOT, pos: () => vehicles?.carSpot?.() ?? camera.position, onSuspension: () => vehicles?.repose?.() });
 // spectator mode (N): free camera / follow a car; the body stays put
 const spectator = createSpectator({
@@ -391,7 +397,7 @@ window.__f1 = createF1Panel({
     npcs: (hide) => people?.setHidden?.(hide),
     low: setLowGfx,
     bumps: (hide) => { setBumps(!hide); bumps?.setVisible(!hide); },
-    endless: setEndless,
+    endless: (on) => { setEndless(on); try { localStorage.setItem('od.endless', on ? '1' : '0'); } catch { /* private window */ } },
   },
   hud: document.getElementById('hud'), bodies: () => { const b = people?.bodies?.() ?? { npc: [], player: [] }; if (avatar?.P) b.player.push(avatar.P); return b; }, shot: SHOT });
 window.__radio = { next: () => musicPanel?.toggle(), get station() { return -1; }, get name() { return 'Off'; }, ui: radioUi };
