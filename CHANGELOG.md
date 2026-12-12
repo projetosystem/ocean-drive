@@ -1,5 +1,9 @@
 # Changelog
 
+## Áudio mais estável e carros que não congelam
+- AudioContext com latencyHint 'playback' (buffers maiores: a música não falha quando o quadro demora).
+- Na rua infinita, carro tocado pelo jogador fica parado no máximo 1 s.
+
 ## Rua infinita: carros não param do nada, sem carros lado a lado, menos engasgo
 - Na rua infinita o trânsito ignora faixas de pedestre e semáforo (era o que fazia os carros pararem do nada).
 - Reaparecimento espaçado: 55 m na mesma pista e 24 m entre pistas, para sobrar espaço para passar.

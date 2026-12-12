@@ -136,7 +136,7 @@ export function createAudio({ volume = 0.8, autoSteps = true, voices = 'full', o
         if (!AC && !offline) return false;
         ctx = offline
           ? new OfflineAudioContext({ numberOfChannels: 2, length: Math.ceil(offline.seconds * offline.sampleRate), sampleRate: offline.sampleRate })
-          : new AC({ latencyHint: 'balanced' });
+          : new AC({ latencyHint: 'playback' });
         env = createEngine(ctx);
         Object.assign(env.listener, L);
         applyListener(ctx, L, true);

@@ -232,7 +232,7 @@ export function buildTraffic(scene, { kit, shot = false, seed = 11 } = {}) {
     bump(c, seconds = 4) {
       if (!c || c.hidden) return;
       if (!(c.stunT > 0)) c.honk++;
-      c.stunT = Math.max(c.stunT ?? 0, seconds);
+      c.stunT = Math.max(c.stunT ?? 0, ENDLESS.on ? Math.min(seconds, 1) : seconds);   // (endless: weaving through traffic must not freeze it)
     },
     state() {
       return sim.cars.map((c) => ({ id: c.id, model: c.model, color: c.color, dir: c.dir, z: +c.z.toFixed(1), v: +c.v.toFixed(2), a: +c.a.toFixed(2), braking: c.braking, reason: c.reason, hidden: c.hidden, len: c.len }));
