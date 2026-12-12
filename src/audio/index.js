@@ -107,7 +107,7 @@ export function createAudio({ volume = 0.8, autoSteps = true, voices = 'full', o
   function tick() {
     if (!live()) return;
     const now = ctx.currentTime;
-    const ahead = now + (typeof document !== 'undefined' && document.hidden ? 1.5 : 0.35);
+    const ahead = now + (typeof document !== 'undefined' && document.hidden ? 1.5 : 0.8);
     parts.music.tick(now, ahead);
     parts.radio.tick(now, ahead);
     const on = parts.radio.on;
