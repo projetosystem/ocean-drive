@@ -1,5 +1,9 @@
 # Changelog
 
+## Rua infinita: fluxo de carros para passar entre eles
+- Os carros do trânsito reaparecem sempre à frente de quem dirige (170 m ou mais, na direção em que você anda), formando um fluxo contínuo nas 2 pistas.
+- Espaçamento mínimo menor (26 m) e mais carros no trânsito.
+
 ## Rua infinita: modelos do jogo parados, colisão, NPCs e prédios
 - Carros parados usam os modelos do jogo (MTA) em vez dos genéricos.
 - Trânsito nas 2 vias, todos no mesmo sentido.

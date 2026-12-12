@@ -238,9 +238,12 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
     if (ENDLESS.on) {
       const lane = rnd() < 0.5 ? 1 : -1;
       // anywhere in the window around the viewer, out of sight (150 m) and clear of the other cars in the lane
-      const zz = ENDLESS.zc + (rnd() * 2 - 1) * END_Z * 0.95;
+      // mostly AHEAD of where the viewer is heading (a stream to weave through), 170 m out or more
+      const vz = ENDLESS.vz ?? 0;
+      const ahead = Math.abs(vz) > 2 ? Math.sign(vz) : (rnd() < 0.6 ? 1 : -1);
+      const zz = ENDLESS.zc + (rnd() < 0.85 ? ahead : -ahead) * (170 + rnd() * (END_Z * 0.92 - 170));
       if (viewer && Math.hypot(viewer.x - LANE_X[lane], viewer.z - zz) < 150) return false;
-      for (const o of cars) if (o !== c && !o.hidden && o.lane === lane && Math.abs(o.z - zz) < 40) return false;
+      for (const o of cars) if (o !== c && !o.hidden && o.lane === lane && Math.abs(o.z - zz) < 26) return false;
       const n = makeCar(dir, zz, 0, null, false, lane);
       Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0 * 0.9, hidden: false });
       return true;

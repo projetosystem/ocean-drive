@@ -14,7 +14,7 @@ import { QUALITY } from '../quality.js';
 
 // (the loop runs on past the district ends, out of sight: ~3/4 of these are in the district,
 // ~23 / 14 / 6 on high / medium / low)
-const COUNT = { high: 30, medium: 18, low: 8 }[QUALITY.tier] ?? 18;
+const COUNT = { high: 38, medium: 26, low: 10 }[QUALITY.tier] ?? 18;
 const CULL = 250;             // m: cars further away are hidden
 const CIRCLES = [-1.8, -0.9, 0, 0.9, 1.8];
 // lamp emissive [hex, intensity]: tail lamps faintly lit while driving, brake lamps bright

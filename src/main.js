@@ -723,7 +723,7 @@ function frame(t) {
     avatar?.update(dt, { body: !riding && !spectator.active && (footView.mode === 'tp' || footCam.blending), camera, riding, mounting: vehicles.mounting });
     prof('avatar');
     spectator.update(dt);
-    if (endless?.on) { TRAFFIC_ENDLESS.zc = camera.position.z; endless.update(dt, camera.position.z, camera.position); }
+    if (endless?.on) { TRAFFIC_ENDLESS.vz = (TRAFFIC_ENDLESS.vz ?? 0) * 0.9 + 0.1 * ((camera.position.z - (TRAFFIC_ENDLESS.zc ?? camera.position.z)) / Math.max(dt, 1e-3)); TRAFFIC_ENDLESS.zc = camera.position.z; endless.update(dt, camera.position.z, camera.position); }
     director?.update(dt);   // CAPTURE: the autopilot's keys and the cinematic camera
   }
   if (!SHOT) {
