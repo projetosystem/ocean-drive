@@ -200,16 +200,15 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
     const U = g.userData;
     if (U.parked) return;
     const r = U.pr;
-    let missing = false;
     const spots = U.spots ?? (U.spots = (() => {
       const out = [];
       for (let z = -HALF + 20; z < HALF - 20; z += 15) if (r() < 0.4 && !CROSS_AT.some((c) => Math.abs(z - c) < 17)) out.push(z + (r() - 0.5) * 4);
       return out;
     })());
     U.cars = U.cars ?? [];
-    while (U.cars.length < spots.length) {
+    if (U.cars.length < spots.length) {   // one car per call: instancing a model is not free
       const I = makeParkedCar(r, scene.environment);
-      if (!I) { missing = true; break; }
+      if (!I) { U.parked = false; return; }
       const z = spots[U.cars.length], x = -22.75 + (r() - 0.5) * 0.3;
       I.root.position.set(x, roadHeight(x), z - (I.zc ?? 0));
       I.root.rotation.y = (r() - 0.5) * 0.06;
@@ -218,7 +217,7 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
       U.cars.push(I);
       U.col.push({ x, z: z - 1.3, r: 1.0, car: true }, { x, z: z + 1.3, r: 1.0, car: true });
     }
-    U.parked = !missing;
+    U.parked = U.cars.length >= spots.length;
   }
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -449,7 +448,7 @@ export function createEndless(scene, { requestShadow = () => {}, hotels = null, 
         lod?.invalidate();
         requestShadow();
       }
-      if ((skTick++ & 15) === 0) for (const g of pool) if (g.visible) ensureParked(g);
+      if ((skTick++ & 3) === 0) for (const g of pool) if (g.visible) ensureParked(g);
       updatePeds(dt, z);
       refreshColliders(camPos ?? { x: 0, z });
     },

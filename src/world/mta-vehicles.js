@@ -440,7 +440,9 @@ const lengthOf = (kind) => LENGTH[kind] ?? 4.8;
 // a still, parked instance of one of the game's own models (null until its file has loaded)
 const PARK_KINDS = Object.keys(FLEET_POOL);
 const PARK_PAINTS = [0xb9bcbf, 0xe4e4e0, 0x1c1d1f, 0x1f2c44, 0x4a4d52, 0x8a1e1e, 0xb8a98a, 0xa6a9ac, 0x2e3033, 0xc9a227, 0x2f6b4f];
-export function preloadParked() { for (const k of PARK_KINDS) for (const n of FLEET_POOL[k]) loadMta(n); }
+let _pl = 0;
+// (a few models at a time, so decoding them never lands in one frame)
+export function preloadParked() { const all = PARK_KINDS.flatMap((k) => FLEET_POOL[k]); const t = setInterval(() => { for (let i = 0; i < 2 && _pl < all.length; i++) loadMta(all[_pl++]); if (_pl >= all.length) clearInterval(t); }, 1500); }
 export function makeParkedCar(rnd, env = null) {
   const kind = PARK_KINDS[Math.floor(rnd() * PARK_KINDS.length)];
   const pool = FLEET_POOL[kind];

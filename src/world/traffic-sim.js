@@ -175,7 +175,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
     }
     // crosswalks: pedestrians have right of way
     const brakeDist = (c.v * c.v) / (2 * BRAKE_HARD);
-    for (const cw of CROSSWALKS) {
+    if (!ENDLESS.on) for (const cw of CROSSWALKS) {   // (the endless street has no signals or crosswalk logic: nobody stops for nothing)
       const line = stopLine(cw, c.dir);
       const d = ahead(line);
       if (d < -0.3 || d > 70 || d > gap) continue;
@@ -185,7 +185,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
       if ((busy || clearT.get(cw) > 0) && d > brakeDist - 0.5) { gap = Math.max(d, 0); vl = 0; s0 = IDM.s0Stop; reason = 'crosswalk'; }
     }
     // the signal
-    if (sig !== 'green') {
+    if (sig !== 'green' && !ENDLESS.on) {
       const d = ahead(signalLine(c.dir));
       const need = sig === 'yellow' ? (c.v * c.v) / (2 * 3) : brakeDist;
       if (d > -0.3 && d < 90 && d < gap && d > need - 0.5) { gap = Math.max(d, 0); vl = 0; s0 = IDM.s0Stop; reason = 'signal'; }
@@ -243,7 +243,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
       const ahead = Math.abs(vz) > 2 ? Math.sign(vz) : (rnd() < 0.6 ? 1 : -1);
       const zz = ENDLESS.zc + (rnd() < 0.85 ? ahead : -ahead) * (170 + rnd() * (END_Z * 0.92 - 170));
       if (viewer && Math.hypot(viewer.x - LANE_X[lane], viewer.z - zz) < 150) return false;
-      for (const o of cars) if (o !== c && !o.hidden && o.lane === lane && Math.abs(o.z - zz) < 26) return false;
+      for (const o of cars) if (o !== c && !o.hidden && !o.hidden && Math.abs(o.z - zz) < (o.lane === lane ? 55 : 24)) return false;
       const n = makeCar(dir, zz, 0, null, false, lane);
       Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0 * 0.9, hidden: false });
       return true;

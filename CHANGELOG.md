@@ -1,5 +1,10 @@
 # Changelog
 
+## Rua infinita: carros não param do nada, sem carros lado a lado, menos engasgo
+- Na rua infinita o trânsito ignora faixas de pedestre e semáforo (era o que fazia os carros pararem do nada).
+- Reaparecimento espaçado: 55 m na mesma pista e 24 m entre pistas, para sobrar espaço para passar.
+- Carros parados e modelos carregam aos poucos (1 carro por vez, 2 modelos a cada 1,5 s) para não travar a música/frames.
+
 ## Rua infinita: fluxo de carros para passar entre eles
 - Os carros do trânsito reaparecem sempre à frente de quem dirige (170 m ou mais, na direção em que você anda), formando um fluxo contínuo nas 2 pistas.
 - Espaçamento mínimo menor (26 m) e mais carros no trânsito.
