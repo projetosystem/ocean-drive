@@ -1,5 +1,10 @@
 # Changelog
 
+## Rua infinita: personagens do jogo, prédios nos vazios, mão única e carros parados
+- Pedestres da rua infinita usam os personagens Mixamo do jogo (mesmas roupas e animação de caminhada).
+- Prédios preenchem as ruas laterais e o fundo dos quarteirões (fim dos vazios).
+- Trânsito de mão única (todos sentido sul) e carros estacionados no encostamento.
+
 ## 2026-12-11: endless street on by default
 
 - The street no longer ends in barricades and an invisible wall: the endless street is now on at start (F1 "Rua infinita" turns it off; the choice is remembered in the browser).

@@ -342,7 +342,7 @@ function setLowGfx(on) {
 window.__lowGfx = setLowGfx;
 const bumps = SHOT ? null : createBumps(scene);   // speed bumps on Ocean Drive (F1 can take them away)
 // endless street (F1): the world past the district keeps going, generated around the viewer
-const endless = SHOT ? null : createEndless(scene, { requestShadow, hotels, lod: { cloneLod, invalidate: invalidateLod } });
+const endless = SHOT ? null : createEndless(scene, { requestShadow, hotels, people: peopleAssets, lod: { cloneLod, invalidate: invalidateLod } });
 function setEndless(on) {
   if (!endless || endless.on === on) return;
   setEndlessExtent(on);

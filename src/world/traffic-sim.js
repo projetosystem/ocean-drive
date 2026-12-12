@@ -233,7 +233,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   // re-entry at a loop end: the other lane, out of sight, once the lane's next gap has opened
   // behind the last car in (a new model and colour, unlike the car it follows)
   function tryRespawn(c, viewer) {
-    const dir = -c.dir;
+    const dir = ENDLESS.on ? 1 : -c.dir;   // endless street: one-way, everyone southbound
     if (ENDLESS.on) {
       // anywhere in the window around the viewer, out of sight (150 m) and clear of the other cars in the lane
       const zz = ENDLESS.zc + (rnd() * 2 - 1) * END_Z * 0.95;
@@ -268,6 +268,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
       const n = dt > 0.034 ? 2 : 1, h = dt / n;
       for (let k = 0; k < n; k++) {
         for (const c of cars) {
+          if (ENDLESS.on && c.dir < 0 && !c.hidden) c.hidden = true;   // (northbound cars re-enter southbound)
           if (c.hidden) { c.holdT += h; if (tryRespawn(c, viewer)) c.holdT = 0; continue; }
           // bumped by the player: stopped, hazards on, for stunT seconds
           if (c.stunT > 0) {

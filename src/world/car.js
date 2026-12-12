@@ -623,7 +623,7 @@ function makeSedan(paint, env, type = 'sedan') {
 
 // Nose-to-tail parked cars along the rest of the lane (a few empty bays), a muted modern
 // palette; merged by material so the whole row costs a handful of draw calls.
-function parkedFleet(scene, taken, { z0 = -88, z1 = 90, seed = 7331, parent = scene, clip = false } = {}) {
+export function parkedFleet(scene, taken, { z0 = -88, z1 = 90, seed = 7331, parent = scene, clip = false } = {}) {
   const S = shared(), P = sedanParts();
   const rnd = (() => { let a = seed; return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); })();
   const cols = [0xb9bcbf, 0xe4e4e0, 0x1c1d1f, 0x1f2c44, 0x4a4d52, 0x8a1e1e, 0xb8a98a, 0xa6a9ac, 0x2e3033];

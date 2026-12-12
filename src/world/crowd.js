@@ -144,7 +144,7 @@ const lin = (hex, a = 1) => { const c = new THREE.Color(hex); return [c.r, c.g, 
 const TOPS = [0xf4f1ea, 0xe8756a, 0x3fa9a6, 0xf2a6b8, 0x243a5e, 0xf2c94c, 0x9bc46a, 0xb9a6d9, 0x2b2b2e, 0x9aa3a8, 0x6fb6e0, 0xd8573f].map((h) => lin(h, 0.92));
 const BOTTOMS = [null, null, lin(0xc8b894, 0.9), lin(0xf0eee8, 0.9), lin(0x22252b, 0.9), lin(0x2d3b5a, 0.85), lin(0x6d6a44, 0.9)];
 const SHOES = [null, null, lin(0xf2f2ee, 0.85), lin(0x3a3e45, 0.85), lin(0x9a4a3a, 0.8)];
-function outfit(rnd) {
+export function outfit(rnd) {
   const t = TOPS[Math.floor(rnd() * TOPS.length)];
   return [rnd() < 0.2 ? null : t, BOTTOMS[Math.floor(rnd() * BOTTOMS.length)], SHOES[Math.floor(rnd() * SHOES.length)]];
 }
