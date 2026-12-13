@@ -1,5 +1,10 @@
 # Changelog
 
+## Rádio [R] e trânsito da rua infinita
+- [R] libera o cursor do mouse ao abrir o painel.
+- Música por link: volume depois do equalizador e limitador mais suave (menos chiado).
+- Rua infinita: carros no mesmo ritmo e escalonados entre as pistas (sem pares lado a lado); o carro do NPC não freia mais por você estar atrás dele; encostar não o paralisa.
+
 ## Áudio mais estável e carros que não congelam
 - AudioContext com latencyHint 'playback' (buffers maiores: a música não falha quando o quadro demora).
 - Na rua infinita, carro tocado pelo jogador fica parado no máximo 1 s.

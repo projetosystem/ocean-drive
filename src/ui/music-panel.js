@@ -113,7 +113,7 @@ export function createMusicPanel({ hooks = {}, shot = false }) {
   $('musstop').addEventListener('click', () => { linker.stop(); msg('Nada tocando.'); });
   const toggle = (on = el.classList.contains('hidden')) => {
     el.classList.toggle('hidden', !on);
-    if (on) hooks.onOpen?.();
+    if (on) { try { document.exitPointerLock?.(); } catch { /* none */ } hooks.onOpen?.(); }   // (the mouse pointer shows while the panel is open)
   };
   addEventListener('keydown', (ev) => {
     if (ev.code === 'Escape' && !el.classList.contains('hidden')) { toggle(false); return; }

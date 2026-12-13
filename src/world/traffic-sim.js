@@ -160,7 +160,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
         if (Math.abs(x - c.x) > LANE_HALF + r) continue;
       }
       const d = ahead(z - c.dir * r);
-      if (d > -c.len * 0.6 && d < gap) {
+      if (d > (ENDLESS.on ? 0 : -c.len * 0.6) && d < gap) {   // (endless: nothing behind the bumper holds a car back)
         gap = Math.max(d, 0); s0 = IDM.s0Obst; reason = 'obstacle'; obst = o;
         // (its speed along the lane counts only while it is in it)
         vl = pred ? 0 : Math.max(0, o.vz !== undefined ? (o.vz ?? 0) * c.dir : (o.v ?? 0));
@@ -236,6 +236,7 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
   function tryRespawn(c, viewer) {
     const dir = ENDLESS.on ? 1 : -c.dir;   // endless street: one-way, everyone southbound, in either lane
     if (ENDLESS.on) {
+      // alternate lanes, staggered: the other lane's nearest car is picked to be well off the pick
       const lane = rnd() < 0.5 ? 1 : -1;
       // anywhere in the window around the viewer, out of sight (150 m) and clear of the other cars in the lane
       // mostly AHEAD of where the viewer is heading (a stream to weave through), 170 m out or more
@@ -243,9 +244,10 @@ export function createTrafficSim({ count = 4, seed = 11, pickModel = () => ({ mo
       const ahead = Math.abs(vz) > 2 ? Math.sign(vz) : (rnd() < 0.6 ? 1 : -1);
       const zz = ENDLESS.zc + (rnd() < 0.85 ? ahead : -ahead) * (170 + rnd() * (END_Z * 0.92 - 170));
       if (viewer && Math.hypot(viewer.x - LANE_X[lane], viewer.z - zz) < 150) return false;
-      for (const o of cars) if (o !== c && !o.hidden && !o.hidden && Math.abs(o.z - zz) < (o.lane === lane ? 55 : 24)) return false;
+      for (const o of cars) if (o !== c && !o.hidden && !o.hidden && Math.abs(o.z - zz) < (o.lane === lane ? 60 : 40)) return false;
       const n = makeCar(dir, zz, 0, null, false, lane);
-      Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0 * 0.9, hidden: false });
+      n.v0 = 13.5 + (rnd() - 0.5) * 0.6;   // (one steady pace for all: the stagger holds, no pairs side by side)
+      Object.assign(c, { ...n, id: c.id, respawns: c.respawns + 1, v: n.v0, hidden: false });
       return true;
     }
     const z = -dir * END_Z;

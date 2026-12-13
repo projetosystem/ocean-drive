@@ -82,15 +82,15 @@ export function createLinkPlayer(hooks = {}) {
       src = h.ctx.createMediaElementSource(el);
       pan = new PannerNode(h.ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: REF, rolloffFactor: 0.5, maxDistance: 400 });
       vg = new GainNode(h.ctx, { gain: 0 });
-      src.connect(pan); pan.connect(vg);
+      src.connect(pan);
       // equalizer: low shelf, four peaking bands, high shelf, then a spectrum analyser
       eqNodes = EQ_BANDS.map(([f, type], i) => new BiquadFilterNode(h.ctx, { type, frequency: f, Q: type === 'peaking' ? 0.9 : 0.7, gain: eqGains[i] }));
       an = new AnalyserNode(h.ctx, { fftSize: 2048, smoothingTimeConstant: 0.8 });
-      let prev = vg;
+      let prev = pan;   // (the volume stage comes AFTER the EQ and limiter: a gain over 1 in front of them squashed the music into a hiss)
       for (const n of eqNodes) { prev.connect(n); prev = n; }
       // (a limiter after the bands so a big bass boost does not clip)
-      lim = new DynamicsCompressorNode(h.ctx, { threshold: -10, knee: 8, ratio: 12, attack: 0.003, release: 0.12 });
-      prev.connect(lim); lim.connect(an); an.connect(h.out);
+      lim = new DynamicsCompressorNode(h.ctx, { threshold: -6, knee: 12, ratio: 3, attack: 0.012, release: 0.25 });
+      prev.connect(lim); lim.connect(an); an.connect(vg); vg.connect(h.out);
     } catch { pan = null; src = null; vg = null; eqNodes = []; an = null; lim = null; }
   }
   function startTick() { where = hooks.anchor?.() ?? null; if (!raf) raf = requestAnimationFrame(tick); }
