@@ -137,29 +137,29 @@ const requestShadow = () => { shadowWanted = true; };
 
 preloadCars();   // the car models download while the world builds
 const peopleLoad = params.get('people') === 'procedural' ? Promise.resolve(null) : preloadPeople();   // and the people
-await loadStep(0.1, 'Raising the sun…'); // LOADER
+await loadStep(0.1, 'Levantando o sol…'); // LOADER
 const sky = await createSky(renderer, scene, { requestShadow });
 bootMark('sky');
 await nextFrame();
 buildPlaceholders(scene);
-await loadStep(0.22, 'Painting the hotels…'); // LOADER
+await loadStep(0.22, 'Pintando os hotéis…'); // LOADER
 const hotels = await buildHotels(scene, nextFrame);
-await loadStep(0.4, 'Planting palms…'); // LOADER
+await loadStep(0.4, 'Plantando palmeiras…'); // LOADER
 const palms = buildPalms(scene);
-await loadStep(0.5, 'Laying Ocean Drive…'); // LOADER
+await loadStep(0.5, 'Montando a avenida…'); // LOADER
 buildStreet(scene);
-await loadStep(0.55, 'Parking the cars…'); // LOADER
+await loadStep(0.55, 'Estacionando os carros…'); // LOADER
 const cars = await buildCarsGlb(scene, renderer);
 const traffic = buildTraffic(scene, { kit: cars.traffic, shot: SHOT });
 window.__traffic = traffic;
-await loadStep(0.6, 'Pouring the ocean…'); // LOADER
+await loadStep(0.6, 'Enchendo o mar…'); // LOADER
 const surf = createSurf({ frozen: SHOT, anchorTime: FROZEN_TIME });
 const beach = buildBeach(scene, surf);
 await nextFrame();
 const ocean = createOcean(scene, surf);
 const birds = createBirds(scene, { beach, surf, shot: SHOT }); // BIRDS
 window.__birds = birds; // BIRDS
-await loadStep(0.72, 'Tuning the waves…'); // LOADER
+await loadStep(0.72, 'Afinando as ondas…'); // LOADER
 const post = createPost(renderer, scene, camera, {
   ...(params.has('bloom') ? { bloomStrength: parseFloat(params.get('bloom')) } : {}),
   samples: QUALITY.msaa, bloom: QUALITY.bloom, fxaa: QUALITY.fxaa,
@@ -801,7 +801,7 @@ function frame(t) {
 
 renderer.shadowMap.needsUpdate = true;
 releaseGeometryAfterUpload(scene);
-await loadStep(0.8, 'Mixing the morning light…'); // LOADER: shader compile phase
+await loadStep(0.8, 'Ajustando a luz da manhã…'); // LOADER: shader compile phase
 // compile the variants the frame actually uses: the scene renders into the composer's
 // linear half-float target (no tone mapping), not the canvas
 const direct = params.has('nopost');
@@ -826,7 +826,7 @@ const target = direct ? null : post.composer.readBuffer;
     const jobs = objs.slice(i, i + BATCH).map((o) => renderer.compileAsync(o, camera, scene));
     renderer.setRenderTarget(null);
     await Promise.all(jobs);
-    await loadStep(0.8 + 0.05 * (i + BATCH) / objs.length, 'Mixing the morning light…');
+    await loadStep(0.8 + 0.05 * (i + BATCH) / objs.length, 'Ajustando a luz da manhã…');
   }
 }
 bootMark('compiled');
@@ -852,7 +852,7 @@ bootMark('compiled');
   const px = new Uint8Array(4);
   const settle = async () => {
     renderer.readRenderTargetPixels(probeRT, 0, 0, 1, 1, px);   // wait for this chunk's GPU work
-    await loadStep(0.86, 'Almost there…');
+    await loadStep(0.86, 'Quase lá…');
     t = performance.now(); bytes = 0;
   };
   for (const tex of textures) {
@@ -872,7 +872,7 @@ bootMark('compiled');
   probe.geometry.dispose();
   probe.material.dispose();
   bootMark('textures');
-  await loadStep(0.9, 'Almost there…');
+  await loadStep(0.9, 'Quase lá…');
   const pr = renderer.getPixelRatio();
   const tiny = Math.min(pr, 160 / window.innerWidth);
   renderer.setPixelRatio(tiny);
@@ -920,14 +920,14 @@ bootMark('compiled');
   await flush();
   units.forEach((u, i) => { u.visible = shown[i]; });
   bootMark(`warm ${n} batches`);
-  await loadStep(0.92, 'Almost there…');
+  await loadStep(0.92, 'Quase lá…');
   if (direct) renderer.render(scene, camera); else post.render(elapsed);
   renderer.setPixelRatio(pr);
   post.setPixelRatio(pr);
   renderer.shadowMap.needsUpdate = true;
   bootMark('warm render');
 }
-window.__loadProgress?.(0.94, 'Almost there…'); // LOADER
+window.__loadProgress?.(0.94, 'Quase lá…'); // LOADER
 // CAPTURE: the take is stepped a frame at a time by the recorder (window.__capture)
 const director = CAPTURE ? createDirector({ camera, walker: controls, vehicles, mission, traffic, groundAt: (x, z) => beach.groundAt(x, z) }) : null;
 if (CAPTURE) {

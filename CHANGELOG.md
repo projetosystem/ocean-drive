@@ -1,5 +1,9 @@
 # Changelog
 
+## Tela de carregamento estilo GTA e novo nome: Neon Coast
+- Nova tela de carregamento: cena de pôr/nascer do sol com silhuetas, título grande contornado, dicas em português que trocam e barra fina com porcentagem.
+- O jogo agora se chama Neon Coast (título da página, tela de carregamento e abertura); textos do carregamento em português.
+
 ## Mapas do [P]: peças no lugar, carros funcionam e chão certo
 - Mapas de vários arquivos (Akina, Okaru, Tsukuba) tinham as peças empilhadas na origem: agora cada peça vai para a posição do .map (Tsukuba monta 2x2; a peça 5 sem posição saiu).
 - O F1 spawna carros nos mapas e dá para dirigir (chão do mapa nos carros, sem borda/retorno do distrito).
