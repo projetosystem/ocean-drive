@@ -77,6 +77,8 @@ export function createVehicles(scene, {
     tier: TIER,
     ...(LOW ? { maxSubsteps: 8 } : {}),
   };
+  // an MTA map (world/mta-maps.js): the cars drive on the map's own ground, not the district's
+  let mapSaved = null;
   const list = [];
   for (const kind of ['bike', 'atv']) {
     // (the MTA motorbike / quad when their models are in: world/mta-vehicles.js)
@@ -416,6 +418,7 @@ export function createVehicles(scene, {
     return x < -18 ? { x: -19.75, z: zc, yaw: Math.PI } : { x: -16.25, z: zc, yaw: 0 };
   }
   function recover(force = false, immediate = false) {
+    if (mapSaved) return false;   // (no district road to return to inside a map)
     if (!rider || (!force && clock - lastRecover < 5)) return false;
     lastRecover = clock;
     const go = () => {
@@ -517,7 +520,7 @@ export function createVehicles(scene, {
     }
     if (api.steerHold != null) r = api.steerHold;
     // the soft band at a world edge turns the car back toward the interior
-    if (e.v.spec.open && e.kind !== 'bike') r += edgeSteer(e.v.x, e.v.z, e.v.yaw, TIER) * Math.min(1, Math.abs(e.v.lon) / 4);
+    if (!mapSaved && e.v.spec.open && e.kind !== 'bike') r += edgeSteer(e.v.x, e.v.z, e.v.yaw, TIER) * Math.min(1, Math.abs(e.v.lon) / 4);
     if (offReq) {
       const lon = e.v.lon;
       f = Math.abs(lon) > 0.3 ? -Math.sign(lon) : 0; r = 0; hard = false; hop = false;
@@ -710,7 +713,7 @@ export function createVehicles(scene, {
     if (offReq && Math.abs(v.lon) < 1.0) dismount();
     if (!rider) { spray.update(dt); wake?.update(null, dt, clock); return; }
     // stranded outside the world (pushed, a glitch): fade and back to the road
-    if (v.outsideT > 3) recover(true);
+    if (v.outsideT > 3 && !mapSaved) recover(true);
     pose3(e, clock);
     effects(e, input, dt);
 
@@ -834,6 +837,12 @@ export function createVehicles(scene, {
     list,
     colliders,
     world,
+    // maps: w = { groundAt, bounds } (the map's ground) or null for the district again
+    setMapWorld(w) {
+      if (w && !mapSaved) mapSaved = { groundAt: world.groundAt, waterDepthAt: world.waterDepthAt, swashAt: world.swashAt, bounds: world.bounds, grid: world.grid };
+      if (w) { world.groundAt = w.groundAt; world.waterDepthAt = () => 0; world.swashAt = undefined; world.bounds = w.bounds; world.grid = buildGrid([], []); }
+      else if (mapSaved) { Object.assign(world, mapSaved); mapSaved = null; }
+    },
     hud,
     skids,
     wake,

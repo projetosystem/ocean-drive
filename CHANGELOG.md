@@ -1,5 +1,11 @@
 # Changelog
 
+## Mapas do [P]: peças no lugar, carros funcionam e chão certo
+- Mapas de vários arquivos (Akina, Okaru, Tsukuba) tinham as peças empilhadas na origem: agora cada peça vai para a posição do .map (Tsukuba monta 2x2; a peça 5 sem posição saiu).
+- O F1 spawna carros nos mapas e dá para dirigir (chão do mapa nos carros, sem borda/retorno do distrito).
+- Chão: telhados/coberturas sobre pistas e lâminas de água não contam como chão (Meihan não nasce mais no telhado); o mapa é erguido para 60 m (fora do plano do mar); nasce no asfalto.
+- Mais luz nas encostas (faces viradas ao contrário não ficam pretas).
+
 ## Rádio [R] e trânsito da rua infinita
 - [R] libera o cursor do mouse ao abrir o painel.
 - Música por link: volume depois do equalizador e limitador mais suave (menos chiado).

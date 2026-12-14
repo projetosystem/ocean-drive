@@ -19,6 +19,7 @@ function heightGrid(group) {
   const cell = Math.max(0.75, Math.max(size.x, size.z) / CELL_MAX);
   const nx = Math.ceil(size.x / cell) + 1, nz = Math.ceil(size.z / cell) + 1;
   const H = new Float32Array(nx * nz).fill(-Infinity);
+  const HR = new Float32Array(nx * nz).fill(-Infinity);   // the highest ROAD surface of the cell
   const R = new Uint8Array(nx * nz);   // 1: the top surface of the cell is a road
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   group.traverse((o) => {
@@ -26,7 +27,8 @@ function heightGrid(group) {
     const pos = o.geometry.attributes.position, idx = o.geometry.index;
     const count = idx ? idx.count : pos.count;
     const m = o.matrixWorld;
-    const road = /road|asphalt|aspha|street|track|pist|tarmac|highway|drift/i.test(o.material?.name || '');
+    if (/ripple|water|paishui/i.test(o.material?.name || '')) return;   // (water sheets are not ground: the bed under them is)
+    const road = /road|asphalt|aspha|street|track|pist|tarmac|highway|drift|douro|asp_/i.test(o.material?.name || '');
     const get = (i, out) => out.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
     for (let t = 0; t < count; t += 3) {
       get(t, a); get(t + 1, b); get(t + 2, c);
@@ -52,10 +54,13 @@ function heightGrid(group) {
           const y = l1 * a.y + l2 * b.y + l3 * c.y;
           const q = j * nx + i;
           if (y > H[q]) { H[q] = y; R[q] = road ? 1 : 0; }
+          if (road && y > HR[q]) HR[q] = y;
         }
       }
     }
   });
+  // a roof / canopy / gantry more than 2 m over a road is not the ground: the road under it is
+  for (let q = 0; q < H.length; q++) if (HR[q] > -Infinity && H[q] - HR[q] > 2) { H[q] = HR[q]; R[q] = 1; }
   const at = (x, z) => {
     const i = Math.round((x - box.min.x) / cell), j = Math.round((z - box.min.z) / cell);
     return i < 0 || j < 0 || i >= nx || j >= nz ? -Infinity : H[j * nx + i];
@@ -110,6 +115,15 @@ export function createMapPortal({ scene, camera, controls, vehicles, requestShad
     group.name = 'mta-map-' + entry.id;
     const loader = new GLTFLoader();
     const parts = await Promise.all(entry.files.map((f) => loader.loadAsync(`${BASE}${entry.id}/${f}`).catch((e) => { console.warn('map piece failed', f, e); return null; })));
+    // each piece of a multi-file map was exported centred on its own origin: the .map positions put
+    // them back (MTA x east, y north, z up -> x, -z, y), relative to the first piece, turned by the map's rotZ
+    const pl = entry.place, first = pl?.[entry.files[0]];
+    entry.files.forEach((f, i) => {
+      const g = parts[i], q = pl?.[f];
+      if (!g || !q || !first) return;
+      g.scene.position.set(q.pos[0] - first.pos[0], q.pos[2] - first.pos[2], -(q.pos[1] - first.pos[1]));
+      g.scene.rotation.y = (q.rotZ * Math.PI) / 180 * (entry.rotSign ?? 1);
+    });
     for (const g of parts) {
       if (!g) continue;
       g.scene.traverse((o) => {
@@ -120,11 +134,11 @@ export function createMapPortal({ scene, camera, controls, vehicles, requestShad
         m.roughness = 0.9; m.metalness = 0;
         m.side = THREE.DoubleSide;
         if (m.map) {
-          m.color.setScalar(1);   // (the GTA material tints, 0.42-0.5 grey, halve the texture: slopes and trees came out black)
+          m.color.setScalar(0.6);   // (the GTA material tints, 0.42-0.5 grey, halve the texture: slopes and trees came out black)
           // foliage / fences: cut-outs, not blended planes (blending sorted wrongly and left dark bars)
           if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; }
           // a floor of light so slopes turned from the sun are not black
-          m.emissive = new THREE.Color(0x5a5a5a); m.emissiveMap = m.map;
+          m.emissive = new THREE.Color(0x9a9a9a); m.emissiveMap = m.map;   // (faces wound the wrong way take their light from the back: this keeps them from going black)
         }
         m.needsUpdate = true;
       });
@@ -133,6 +147,14 @@ export function createMapPortal({ scene, camera, controls, vehicles, requestShad
     group.add(new THREE.AmbientLight(0xdfe6f5, 1.1));   // (the maps carry no light of their own: the sun alone leaves their shaded slopes black)
     group.position.copy(OFFSET);
     const grid = heightGrid(group);
+    // the ground at the spawn becomes y = 60: the sea level, the water tests and the walker's limits all
+    // assume the district's heights (a map sitting 47 m down was all "water")
+    const dy = 60 - grid.spawn.y;   // (60 m up: clear of the district's sea plane, which spans the whole world)
+    group.position.y += dy;
+    const h0 = grid.heightAt;
+    grid.heightAt = (x, z, cur) => h0(x, z, (cur ?? 0) - dy) + dy;
+    grid.box.min.y += dy; grid.box.max.y += dy;
+    grid.spawn.y = 60;
     const rec = { entry, group, grid };
     cache.set(entry.id, rec);
     return rec;
@@ -167,6 +189,7 @@ export function createMapPortal({ scene, camera, controls, vehicles, requestShad
       hideMain(rec.group);
       current = rec;
       controls.world = world(rec.grid);
+      vehicles.setMapWorld?.({ groundAt: (x, z) => rec.grid.heightAt(x, z, 0), bounds: controls.world.bounds });
       const s = rec.grid.spawn;
       controls.set(s.x, s.y + 1.7, s.z, s.heading, 0);
       controls.vel.set(0, 0);
@@ -185,6 +208,7 @@ export function createMapPortal({ scene, camera, controls, vehicles, requestShad
     scene.remove(current.group);
     showMain();
     controls.world = saved.world;
+    vehicles.setMapWorld?.(null);
     controls.set(saved.x, saved.y + 1.7, saved.z, saved.heading, saved.pitch);
     controls.vel.set(0, 0);
     current = null;
