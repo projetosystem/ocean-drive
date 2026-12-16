@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { EYE_HEIGHT, TOWER, CROSS, crossStreetAt } from '../world/layout.js';
 import { QUALITY } from '../quality.js';
-import { createVehicle, stepVehicle, blockedAt, buildGrid, settle, dismountSpots, canRestart, surfaceAt } from './sim.js';
+import { createVehicle, stepVehicle, blockedAt, buildGrid, settle, dismountSpots, canRestart, surfaceAt, setMapMode } from './sim.js';
 import { OPEN_WORLD, OPEN_SPECS, MOTO_SPEC } from './specs.js';
 import { edgeSteer, extentBounds, insideWorld } from '../world/extent.js';
 import { buildBike, buildAtv } from './models.js';
@@ -839,8 +839,11 @@ export function createVehicles(scene, {
     world,
     // maps: w = { groundAt, bounds } (the map's ground) or null for the district again
     setMapWorld(w) {
-      if (w && !mapSaved) mapSaved = { groundAt: world.groundAt, waterDepthAt: world.waterDepthAt, swashAt: world.swashAt, bounds: world.bounds, grid: world.grid };
-      if (w) { world.groundAt = w.groundAt; world.waterDepthAt = () => 0; world.swashAt = undefined; world.bounds = w.bounds; world.grid = buildGrid([], []); }
+      setMapMode(!!w);
+      if (w && !mapSaved) mapSaved = { groundAt: world.groundAt, waterDepthAt: world.waterDepthAt, swashAt: world.swashAt, edgeDistance: world.edgeDistance, mapSurface: undefined, bounds: world.bounds, grid: world.grid };
+      if (w) { world.groundAt = w.groundAt; world.waterDepthAt = () => 0; world.mapSurface = true; world.swashAt = undefined; world.bounds = w.bounds; world.grid = buildGrid([], []);
+        const B = w.bounds;   // (the district's extent is far away: the open-world edge is the map's own box)
+        world.edgeDistance = (x, z) => Math.min(x - B.x0, B.x1 - x, z - B.z0, B.z1 - z); }
       else if (mapSaved) { Object.assign(world, mapSaved); mapSaved = null; }
     },
     hud,

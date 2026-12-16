@@ -35,7 +35,7 @@ function heightGrid(group) {
       e1.subVectors(b, a); e2.subVectors(c, a);
       n.crossVectors(e1, e2);
       const len = n.length();
-      if (len < 1e-9 || n.y / len < 0.25) continue;            // walls and undersides carry no ground
+      if (len < 1e-9 || Math.abs(n.y) / len < 0.25) continue;            // walls and undersides carry no ground
       const minx = Math.min(a.x, b.x, c.x), maxx = Math.max(a.x, b.x, c.x), minz = Math.min(a.z, b.z, c.z), maxz = Math.max(a.z, b.z, c.z);
       const i0 = Math.max(0, Math.floor((minx - box.min.x) / cell)), i1 = Math.min(nx - 1, Math.ceil((maxx - box.min.x) / cell));
       const j0 = Math.max(0, Math.floor((minz - box.min.z) / cell)), j1 = Math.min(nz - 1, Math.ceil((maxz - box.min.z) / cell));
@@ -61,6 +61,21 @@ function heightGrid(group) {
   });
   // a roof / canopy / gantry more than 2 m over a road is not the ground: the road under it is
   for (let q = 0; q < H.length; q++) if (HR[q] > -Infinity && H[q] - HR[q] > 2) { H[q] = HR[q]; R[q] = 1; }
+  // thin props (signs, cones, posts, reflectors) leave spikes in the height grid that a car reads as a
+  // wall: a cell well above its neighbours' median drops to it (two passes)
+  for (let pass = 0; pass < 2; pass++) {
+    const H0 = H.slice();
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const q = j * nx + i, h = H0[q];
+      if (!(h > -Infinity)) continue;
+      const nb = [];
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (di || dj) { const t = H0[q + dj * nx + di]; if (t > -Infinity) nb.push(t); } }
+      if (nb.length < 4) continue;
+      nb.sort((p1, p2) => p1 - p2);
+      const med = nb[nb.length >> 1];
+      if (h - med > 0.3) H[q] = med;
+    }
+  }
   const at = (x, z) => {
     const i = Math.round((x - box.min.x) / cell), j = Math.round((z - box.min.z) / cell);
     return i < 0 || j < 0 || i >= nx || j >= nz ? -Infinity : H[j * nx + i];
@@ -81,24 +96,50 @@ function heightGrid(group) {
     return i >= 0 && j >= 0 && i < nx && j < nz && R[j * nx + i] === 1;
   };
   let spawn = null;
-  for (const need of [true, false]) {
-    for (let r = 0; r < Math.max(nx, nz) * cell && !spawn; r += cell * 2) {
-      for (let k = 0; k < 32 && !spawn; k++) {
+  // a spawn wants a flat stretch of road (no roof/ledge beside it) that is not among the highest road
+  // cells of the map (rooftops get road-named materials too)
+  const rh = []; for (let q = 0; q < H.length; q++) if (R[q] === 1) rh.push(H[q]);
+  rh.sort((p1, p2) => p1 - p2);
+  const lowCut = rh.length ? rh[Math.floor(rh.length * 0.45)] : Infinity;
+  const flat = (x, z) => {
+    const h0 = at(x, z);
+    for (let k = 0; k < 8; k++) {
+      const an = (k / 8) * Math.PI * 2;
+      for (const d of [3, 6, 10, 14]) { const h = at(x + Math.cos(an) * d, z + Math.sin(an) * d); if (!(Math.abs(h - h0) < 0.5)) return false; }
+    }
+    return true;
+  };
+  // the spawn: among the road cells nearest the middle (low ones first), the one with the longest clear
+  // straight run of road ahead, and the heading along that run
+  const run = (x, z, y, dx, dz) => {
+    let n = 0;
+    for (let d = 2; d <= 80; d += cell) { const px = x + dx * d, pz = z + dz * d; const hh = at(px, pz); if (hh > -Infinity && Math.abs(hh - y) < 0.8 + d * 0.06) n = d; else break; }
+    return n;
+  };
+  let heading = 0, bestRun = -1;
+  // a roof has much lower ground right beside it
+  const elevated = (x, z, h) => {
+    for (let k = 0; k < 24; k++) { const an = (k / 24) * Math.PI * 2; for (const d of [8, 16, 28, 40]) { const t = at(x + Math.cos(an) * d, z + Math.sin(an) * d); if (t > -Infinity && t < h - 2) return true; } }
+    return false;
+  };
+  for (const pass of [0, 1, 2]) {
+    let tried = 0;
+    for (let r = 0; r < Math.max(nx, nz) * cell && tried < 260 && bestRun < 60; r += cell * 2) {
+      for (let k = 0; k < 32 && tried < 260 && bestRun < 60; k++) {
         const ang = (k / 32) * Math.PI * 2, x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
-        if (at(x, z) > -Infinity && (!need || atRoad(x, z))) spawn = { x, z, y: at(x, z) };
+        const h = at(x, z);
+        if (!(h > -Infinity) || (pass < 2 && !atRoad(x, z))) continue;
+        if (pass === 0 && !(h <= lowCut && flat(x, z) && !elevated(x, z, h))) continue;
+        if (pass === 1 && elevated(x, z, h)) continue;
+        tried++;
+        if (spawn) break;   // (the first good cell nearest the middle; only its heading is searched)
+        for (let q = 0; q < 24; q++) {
+          const a2 = (q / 24) * Math.PI * 2, dx = Math.cos(a2), dz = Math.sin(a2), n = run(x, z, h, dx, dz);
+          if (n > bestRun) { bestRun = n; spawn = { x, z, y: h }; heading = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360; }
+        }
       }
     }
-  }
-  // face along the road: the direction with the most road cells 4 to 40 m ahead
-  let heading = 0;
-  if (spawn) {
-    let bestN = -1;
-    for (let k = 0; k < 24; k++) {
-      const ang = (k / 24) * Math.PI * 2, dx = Math.cos(ang), dz = Math.sin(ang);
-      let n = 0;
-      for (let d = 4; d <= 40; d += cell) if (atRoad(spawn.x + dx * d, spawn.z + dz * d)) n++;
-      if (n > bestN) { bestN = n; heading = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360; }
-    }
+    if (spawn) break;
   }
   return { box, cell, heightAt: (x, z, cur) => near(x, z, cur ?? 0), valid, spawn: { ...(spawn ?? { x: cx, z: cz, y: box.max.y }), heading } };
 }

@@ -74,7 +74,11 @@ export const isPersonCircle = (q) => q.person ?? (!q.owner && q.r > 0 && q.r < 0
 
 // Ground the vehicle's wheels roll on: the seawall access steps for the bike, else the
 // ground (no tower decks or stairs). Open world: plus the beach ramps and the lawn / paver bumps.
+// inside an MTA map the district's beach ramps and lawn / paver bumps (placed by x, z) do not exist
+let MAP_MODE = false;
+export function setMapMode(on) { MAP_MODE = !!on; }
 export function rideGround(kind, x, z, groundAt = groundHeight, open = false) {
+  if (MAP_MODE) return groundAt(x, z);
   if (kind === 'bike' && x >= STEPS[0][0] && x < STEPS[2][1] && nearAccess(z)) return STEPS.find((q) => x < q[1])[2];
   if (!open) return groundAt(x, z);
   return (rampHeight(x, z) ?? groundAt(x, z)) + surfaceNoise(x, z);
@@ -85,6 +89,7 @@ export function rideGround(kind, x, z, groundAt = groundHeight, open = false) {
 // wetsand, water); out.kind stays the coarse kind the audio and spray use.
 export function surfaceAt(x, z, world, out = {}, open = false) {
   out.depth = 0; out.soft = 0; out.covered = false;
+  if (world.mapSurface) { out.kind = 'pavement'; if (open) out.detail = 'road'; return out; }   // (an MTA map: tarmac everywhere)
   if (x < PARK.x0) {
     out.kind = 'pavement';
     if (open) {

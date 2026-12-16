@@ -1,5 +1,11 @@
 # Changelog
 
+## Mapas do [P]: o carro agora anda
+- O chão de alguns mapas (Meihan em especial) ficava quase todo de fora da física por causa de faces viradas para baixo: agora conta, e o carro não cai nem trava no vazio.
+- Rampas e trepidação do distrito não valem mais dentro dos mapas (criavam "degraus" falsos que paravam o carro); picos de placas/cones no chão são suavizados.
+- Spawn: não nasce mais em telhado; escolhe asfalto baixo e plano e já olha para o trecho reto mais longo.
+- Okaru: as peças do .map têm vãos entre si (é assim no mapa original); o carro anda em cada trecho.
+
 ## Tela de carregamento estilo GTA e novo nome: Neon Coast
 - Nova tela de carregamento: cena de pôr/nascer do sol com silhuetas, título grande contornado, dicas em português que trocam e barra fina com porcentagem.
 - O jogo agora se chama Neon Coast (título da página, tela de carregamento e abertura); textos do carregamento em português.
